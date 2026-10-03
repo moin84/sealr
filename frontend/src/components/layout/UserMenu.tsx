@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import { LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -29,7 +29,7 @@ export function UserMenu({ user }: { user: S["User"] }) {
           <span className="flex size-6 items-center justify-center rounded-full bg-indigo-600 text-xs font-medium text-white">
             {user.name.slice(0, 1).toUpperCase()}
           </span>
-          <span className="hidden sm:inline">{user.name}</span>
+          <span className="hidden max-w-40 truncate font-medium sm:inline">{user.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -39,6 +39,9 @@ export function UserMenu({ user }: { user: S["User"] }) {
           {user.is_super_admin && <div className="mt-1 text-xs text-amber-600">Super admin</div>}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => navigate({ to: "/account" })}>
+          <UserRound /> Account settings
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => logout.mutate()}>
           <LogOut /> Log out
         </DropdownMenuItem>

@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Field } from "@/components/form/Field";
 import { FormError } from "@/components/form/FormError";
 import { AuthCard } from "@/components/layout/AuthCard";
@@ -12,7 +12,9 @@ import { Input } from "@/components/ui/input";
 import { api, call, errorMessage } from "@/lib/api";
 import type { Account } from "./AccountStep";
 
-const schema = z.object({ organization: z.string().trim().min(1, "Enter a name").max(100) });
+const schema = z.object({
+  organization: z.string().check(z.trim(), z.minLength(1, "Enter a name"), z.maxLength(100, "At most 100 characters")),
+});
 
 type Props = { code: string; account: Account; onBack: () => void };
 
@@ -26,7 +28,14 @@ export function OrganizationStep({ code, account, onBack }: Props) {
     try {
       await call(
         api.POST("/api/v1/setup", {
-          body: { code, email: account.email, password: account.password, organization_name: organization, client: "web" },
+          body: {
+            code,
+            name: account.name,
+            email: account.email,
+            password: account.password,
+            organization_name: organization,
+            client: "web",
+          },
         }),
       );
       await qc.invalidateQueries();

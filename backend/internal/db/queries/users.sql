@@ -24,6 +24,15 @@ SELECT * FROM users ORDER BY lower(name), created_at;
 -- name: SetLoginFailures :exec
 UPDATE users SET failed_logins = $2, locked_until = $3 WHERE id = $1;
 
+-- name: UpdateUserName :one
+UPDATE users SET name = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateUserEmail :one
+UPDATE users SET email = $2 WHERE id = $1 RETURNING *;
+
+-- name: UpdateUserPassword :exec
+UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL WHERE id = $1;
+
 -- name: CreateSession :exec
 INSERT INTO sessions (id, user_id, token_hash, kind, ip, user_agent, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7);
@@ -39,6 +48,9 @@ UPDATE sessions SET last_used_at = now(), expires_at = $2 WHERE id = $1;
 
 -- name: DeleteSession :exec
 DELETE FROM sessions WHERE id = $1;
+
+-- name: DeleteOtherSessions :execrows
+DELETE FROM sessions WHERE user_id = $1 AND id <> $2;
 
 -- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at <= now();

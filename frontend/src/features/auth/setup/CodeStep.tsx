@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Field } from "@/components/form/Field";
+import { required } from "@/components/form/schemas";
 import { FormError } from "@/components/form/FormError";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, api, call, errorMessage } from "@/lib/api";
 
-const schema = z.object({ code: z.string().min(1, "Enter the code") });
+const schema = z.object({ code: required("Enter the code") });
 
 export function CodeStep({ onDone }: { onDone: (code: string) => void }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { code: "" } });

@@ -27,7 +27,7 @@ func (s *Server) Setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, err := s.identity.Setup(r.Context(), identity.SetupInput{
-		Code: req.Code, Email: string(req.Email), Name: deref(req.Name),
+		Code: req.Code, Email: string(req.Email), Name: req.Name,
 		Password: req.Password, OrganizationName: req.OrganizationName,
 	})
 	if err != nil {

@@ -97,6 +97,41 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
+        /** @description Change the caller's display name. */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Change the caller's email. Requires the current password; emails are unique (case-insensitive). */
+        put: operations["changeEmail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Change the caller's password. Requires the current password and signs out every other session. */
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -482,6 +517,7 @@ export interface components {
         Password: string;
         /** Format: email */
         Email: string;
+        PersonName: string;
         SecretKey: string;
         FolderName: string;
         FileName: string;
@@ -499,7 +535,7 @@ export interface components {
             code: string;
             email: components["schemas"]["Email"];
             password: components["schemas"]["Password"];
-            name?: string;
+            name: components["schemas"]["PersonName"];
             organization_name: string;
             client?: components["schemas"]["ClientKind"];
         };
@@ -532,6 +568,17 @@ export interface components {
             organization_name: string;
             /** @description True for the super admin and for anyone who is admin of at least one project. */
             can_invite?: boolean;
+        };
+        UpdateProfileRequest: {
+            name: components["schemas"]["PersonName"];
+        };
+        ChangeEmailRequest: {
+            email: components["schemas"]["Email"];
+            current_password: string;
+        };
+        ChangePasswordRequest: {
+            current_password: string;
+            new_password: components["schemas"]["Password"];
         };
         InvitationCodeRequest: {
             code: string;
@@ -890,6 +937,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

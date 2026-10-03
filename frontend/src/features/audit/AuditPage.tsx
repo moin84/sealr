@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { ScrollText } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { q } from "@/lib/queries";
 
@@ -6,10 +8,11 @@ export function AuditPage() {
   const entries = useQuery(q.audit());
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
-        <p className="text-sm text-muted-foreground">Logins, secret reads and writes, and membership changes.</p>
-      </div>
+      <PageHeader
+        icon={ScrollText}
+        title="Audit log"
+        description="Logins, secret reads and writes, and membership changes."
+      />
       <div className="rounded-xl border bg-background">
         <Table>
           <TableHeader>

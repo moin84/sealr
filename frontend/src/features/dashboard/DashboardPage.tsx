@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { FolderKey } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { InviteDialog } from "@/features/invitations/InviteDialog";
 import { PendingInvitations } from "@/features/invitations/PendingInvitations";
 import { q } from "@/lib/queries";
@@ -11,20 +13,19 @@ export function DashboardPage() {
   const isSuperAdmin = !!me.data?.user.is_super_admin;
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted-foreground">
-            {isSuperAdmin ? "All projects in your organization." : "Projects you are a member of."}
-          </p>
-        </div>
-        {isSuperAdmin && (
-          <div className="ml-auto flex gap-2">
-            <InviteDialog />
-            <NewProjectDialog />
-          </div>
-        )}
-      </div>
+      <PageHeader
+        icon={FolderKey}
+        title="Projects"
+        description={isSuperAdmin ? "All projects in your organization." : "Projects you are a member of."}
+        actions={
+          isSuperAdmin && (
+            <>
+              <InviteDialog />
+              <NewProjectDialog />
+            </>
+          )
+        }
+      />
       <ProjectGrid projects={projects.data} isSuperAdmin={isSuperAdmin} />
       {me.data?.can_invite && <PendingInvitations />}
     </div>

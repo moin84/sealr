@@ -46,7 +46,7 @@ func TestGateAndOneTimeSetup(t *testing.T) {
 	require.Equal(t, "Acme", me.JSON200.OrganizationName)
 
 	again, err := anon.SetupWithResponse(ctx, api.SetupRequest{
-		Code: setupCode, Email: "x@example.com", Password: "another-password-1", OrganizationName: "Evil",
+		Code: setupCode, Name: "Evil", Email: "x@example.com", Password: "another-password-1", OrganizationName: "Evil",
 	})
 	require.NoError(t, err)
 	require.Equal(t, http.StatusConflict, again.StatusCode())

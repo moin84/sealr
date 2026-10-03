@@ -129,8 +129,20 @@ type ChangeDetail struct {
 	Op       ChangeOp `json:"op"`
 }
 
+// ChangeEmailRequest defines model for ChangeEmailRequest.
+type ChangeEmailRequest struct {
+	CurrentPassword string `json:"current_password"`
+	Email           Email  `json:"email"`
+}
+
 // ChangeOp defines model for ChangeOp.
 type ChangeOp string
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string   `json:"current_password"`
+	NewPassword     Password `json:"new_password"`
+}
 
 // ChangeSummary defines model for ChangeSummary.
 type ChangeSummary struct {
@@ -316,6 +328,9 @@ type Member struct {
 // Password defines model for Password.
 type Password = string
 
+// PersonName defines model for PersonName.
+type PersonName = string
+
 // Project defines model for Project.
 type Project struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -358,7 +373,7 @@ type SetupRequest struct {
 	Client           *ClientKind `json:"client,omitempty"`
 	Code             string      `json:"code"`
 	Email            Email       `json:"email"`
-	Name             *string     `json:"name,omitempty"`
+	Name             PersonName  `json:"name"`
 	OrganizationName string      `json:"organization_name"`
 	Password         Password    `json:"password"`
 }
@@ -376,6 +391,11 @@ type Status struct {
 // UpdateMemberRequest defines model for UpdateMemberRequest.
 type UpdateMemberRequest struct {
 	Role Role `json:"role"`
+}
+
+// UpdateProfileRequest defines model for UpdateProfileRequest.
+type UpdateProfileRequest struct {
+	Name PersonName `json:"name"`
 }
 
 // User defines model for User.
@@ -434,6 +454,15 @@ type AcceptInvitationJSONRequestBody = AcceptInvitationRequest
 
 // LookupInvitationJSONRequestBody defines body for LookupInvitation for application/json ContentType.
 type LookupInvitationJSONRequestBody = InvitationCodeRequest
+
+// UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
+type UpdateProfileJSONRequestBody = UpdateProfileRequest
+
+// ChangeEmailJSONRequestBody defines body for ChangeEmail for application/json ContentType.
+type ChangeEmailJSONRequestBody = ChangeEmailRequest
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = ChangePasswordRequest
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = CreateProjectRequest
@@ -582,6 +611,42 @@ type ClientInterface interface {
 
 	// GetMe performs a GET /api/v1/me (the `GetMe` operationId) request.
 	GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateProfileWithBody performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's display name.
+	UpdateProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateProfile performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Change the caller's display name.
+	UpdateProfile(ctx context.Context, body UpdateProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeEmailWithBody performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+	ChangeEmailWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeEmail performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+	ChangeEmail(ctx context.Context, body ChangeEmailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangePasswordWithBody performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's password. Requires the current password and signs out every other session.
+	ChangePasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangePassword performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Change the caller's password. Requires the current password and signs out every other session.
+	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListProjects performs a GET /api/v1/projects (the `ListProjects` operationId) request.
 	ListProjects(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -872,6 +937,102 @@ func (c *Client) RevokeInvitation(ctx context.Context, invitationId InvitationId
 // GetMe performs a GET /api/v1/me (the `GetMe` operationId) request.
 func (c *Client) GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateProfileWithBody performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's display name.
+func (c *Client) UpdateProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateProfile performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Change the caller's display name.
+func (c *Client) UpdateProfile(ctx context.Context, body UpdateProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateProfileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeEmailWithBody performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+func (c *Client) ChangeEmailWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeEmailRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeEmail performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+func (c *Client) ChangeEmail(ctx context.Context, body ChangeEmailJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeEmailRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangePasswordWithBody performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's password. Requires the current password and signs out every other session.
+func (c *Client) ChangePasswordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangePasswordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangePassword performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Change the caller's password. Requires the current password and signs out every other session.
+func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangePasswordRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1658,6 +1819,126 @@ func NewGetMeRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewUpdateProfileRequest calls the generic UpdateProfile builder with application/json body
+func NewUpdateProfileRequest(server string, body UpdateProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateProfileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUpdateProfileRequestWithBody constructs an http.Request for the UpdateProfile method, with any body, and a specified content type
+func NewUpdateProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChangeEmailRequest calls the generic ChangeEmail builder with application/json body
+func NewChangeEmailRequest(server string, body ChangeEmailJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeEmailRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangeEmailRequestWithBody constructs an http.Request for the ChangeEmail method, with any body, and a specified content type
+func NewChangeEmailRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/email")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewChangePasswordRequest calls the generic ChangePassword builder with application/json body
+func NewChangePasswordRequest(server string, body ChangePasswordJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangePasswordRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangePasswordRequestWithBody constructs an http.Request for the ChangePassword method, with any body, and a specified content type
+func NewChangePasswordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/password")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -2864,6 +3145,48 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetMeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMeResponse, error)
 
+	// UpdateProfileWithBodyWithResponse performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's display name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	UpdateProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProfileResponse, error)
+
+	// UpdateProfileWithResponse performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Change the caller's display name.
+	UpdateProfileWithResponse(ctx context.Context, body UpdateProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProfileResponse, error)
+
+	// ChangeEmailWithBodyWithResponse performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ChangeEmailWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeEmailResponse, error)
+
+	// ChangeEmailWithResponse performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+	ChangeEmailWithResponse(ctx context.Context, body ChangeEmailJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeEmailResponse, error)
+
+	// ChangePasswordWithBodyWithResponse performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Change the caller's password. Requires the current password and signs out every other session.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ChangePasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
+
+	// ChangePasswordWithResponse performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Change the caller's password. Requires the current password and signs out every other session.
+	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
+
 	// ListProjectsWithResponse performs a GET /api/v1/projects (the `ListProjects` operationId) request.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -3454,6 +3777,143 @@ func (r GetMeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *User
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateProfileResponse) GetJSON200() *User {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangeEmailResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *User
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeEmailResponse) GetJSON200() *User {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeEmailResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeEmailResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeEmailResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeEmailResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeEmailResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangePasswordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangePasswordResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangePasswordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangePasswordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangePasswordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangePasswordResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -4740,6 +5200,84 @@ func (c *ClientWithResponses) GetMeWithResponse(ctx context.Context, reqEditors 
 	return ParseGetMeResponse(rsp)
 }
 
+// UpdateProfileWithBodyWithResponse performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's display name.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) UpdateProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateProfileResponse, error) {
+	rsp, err := c.UpdateProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateProfileResponse(rsp)
+}
+
+// UpdateProfileWithResponse performs a PATCH /api/v1/me (the `UpdateProfile` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Change the caller's display name.
+func (c *ClientWithResponses) UpdateProfileWithResponse(ctx context.Context, body UpdateProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProfileResponse, error) {
+	rsp, err := c.UpdateProfile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateProfileResponse(rsp)
+}
+
+// ChangeEmailWithBodyWithResponse performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ChangeEmailWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeEmailResponse, error) {
+	rsp, err := c.ChangeEmailWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeEmailResponse(rsp)
+}
+
+// ChangeEmailWithResponse performs a PUT /api/v1/me/email (the `ChangeEmail` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+func (c *ClientWithResponses) ChangeEmailWithResponse(ctx context.Context, body ChangeEmailJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeEmailResponse, error) {
+	rsp, err := c.ChangeEmail(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeEmailResponse(rsp)
+}
+
+// ChangePasswordWithBodyWithResponse performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request,
+// with any type of body and a specified content type.
+//
+// Change the caller's password. Requires the current password and signs out every other session.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ChangePasswordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error) {
+	rsp, err := c.ChangePasswordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangePasswordResponse(rsp)
+}
+
+// ChangePasswordWithResponse performs a PUT /api/v1/me/password (the `ChangePassword` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Change the caller's password. Requires the current password and signs out every other session.
+func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error) {
+	rsp, err := c.ChangePassword(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangePasswordResponse(rsp)
+}
+
 // ListProjectsWithResponse performs a GET /api/v1/projects (the `ListProjects` operationId) request.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -5387,6 +5925,101 @@ func ParseGetMeResponse(rsp *http.Response) (*GetMeResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateProfileResponse parses an HTTP response from a UpdateProfileWithResponse call
+func ParseUpdateProfileResponse(rsp *http.Response) (*UpdateProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest User
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangeEmailResponse parses an HTTP response from a ChangeEmailWithResponse call
+func ParseChangeEmailResponse(rsp *http.Response) (*ChangeEmailResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeEmailResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest User
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseChangePasswordResponse parses an HTTP response from a ChangePasswordWithResponse call
+func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangePasswordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -6209,6 +6842,15 @@ type ServerInterface interface {
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 
+	// (PATCH /api/v1/me)
+	UpdateProfile(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /api/v1/me/email)
+	ChangeEmail(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /api/v1/me/password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
+
 	// (GET /api/v1/projects)
 	ListProjects(w http.ResponseWriter, r *http.Request)
 
@@ -6328,6 +6970,21 @@ func (_ Unimplemented) RevokeInvitation(w http.ResponseWriter, r *http.Request, 
 
 // (GET /api/v1/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PATCH /api/v1/me)
+func (_ Unimplemented) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /api/v1/me/email)
+func (_ Unimplemented) ChangeEmail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (PUT /api/v1/me/password)
+func (_ Unimplemented) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6608,6 +7265,48 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeEmail operation middleware
+func (siw *ServerInterfaceWrapper) ChangeEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7542,6 +8241,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	})
 	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/me", wrapper.UpdateProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/me/email", wrapper.ChangeEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/me/password", wrapper.ChangePassword)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/invitations/lookup", wrapper.LookupInvitation)
 	})
 	r.Group(func(r chi.Router) {
@@ -7631,64 +8339,68 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"L2ORd+rNZcD6nwEA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

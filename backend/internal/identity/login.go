@@ -25,26 +25,33 @@ func (s *Service) Login(ctx context.Context, email, password string) (dbq.User, 
 	if err != nil {
 		return dbq.User{}, err
 	}
-	if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
-		s.hasher.Burn(password)
-		return dbq.User{}, apperr.RateLimited("too many failed attempts; try again later")
-	}
-	ok, err := auth.VerifyPassword(password, user.PasswordHash)
-	if err != nil {
+	if err := s.checkPassword(ctx, user, password, errInvalidLogin); err != nil {
 		return dbq.User{}, err
-	}
-	if !ok {
-		return dbq.User{}, s.recordFailure(ctx, user)
-	}
-	if user.FailedLogins != 0 || user.LockedUntil != nil {
-		if err := s.store.SetLoginFailures(ctx, dbq.SetLoginFailuresParams{ID: user.ID}); err != nil {
-			return dbq.User{}, err
-		}
 	}
 	return user, nil
 }
 
-func (s *Service) recordFailure(ctx context.Context, user dbq.User) error {
+// checkPassword verifies a known user's password and enforces the lockout.
+// A mismatch is recorded as a failed attempt and returns wrong.
+func (s *Service) checkPassword(ctx context.Context, user dbq.User, password string, wrong error) error {
+	if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
+		s.hasher.Burn(password)
+		return apperr.RateLimited("too many failed attempts; try again later")
+	}
+	ok, err := auth.VerifyPassword(password, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return s.recordFailure(ctx, user, wrong)
+	}
+	if user.FailedLogins != 0 || user.LockedUntil != nil {
+		return s.store.SetLoginFailures(ctx, dbq.SetLoginFailuresParams{ID: user.ID})
+	}
+	return nil
+}
+
+func (s *Service) recordFailure(ctx context.Context, user dbq.User, wrong error) error {
 	failed := user.FailedLogins + 1
 	var lockedUntil *time.Time
 	if failed >= s.settings.MaxFailedLogins {
@@ -57,5 +64,5 @@ func (s *Service) recordFailure(ctx context.Context, user dbq.User) error {
 		return err
 	}
 	s.audit.RecordBy(ctx, user, "login.failed", user.Email)
-	return errInvalidLogin
+	return wrong
 }

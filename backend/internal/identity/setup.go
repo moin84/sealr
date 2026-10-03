@@ -49,9 +49,9 @@ func (s *Service) Setup(ctx context.Context, in SetupInput) (dbq.User, error) {
 	if org == "" {
 		return dbq.User{}, apperr.Invalid("organization name is required")
 	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" {
-		name = strings.Split(email, "@")[0]
+	name, err := CleanName(in.Name)
+	if err != nil {
+		return dbq.User{}, err
 	}
 	hash, err := s.hasher.Hash(in.Password)
 	if err != nil {

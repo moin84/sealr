@@ -3,8 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Field } from "@/components/form/Field";
+import { required } from "@/components/form/schemas";
 import { FormError } from "@/components/form/FormError";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { api, call, errorMessage } from "@/lib/api";
 
 const schema = z.object({
   email: z.email("Enter a valid email"),
-  password: z.string().min(1, "Enter your password"),
+  password: required("Enter your password"),
 });
 
 export function LoginPage() {

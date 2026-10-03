@@ -116,7 +116,7 @@ func (e *env) client(token string) *api.ClientWithResponses {
 
 func (e *env) setup() (*api.ClientWithResponses, api.User) {
 	resp, err := e.client("").SetupWithResponse(context.Background(), api.SetupRequest{
-		Code: setupCode, Email: "root@example.com", Password: "super-secret-password",
+		Code: setupCode, Name: "Root Admin", Email: "root@example.com", Password: "super-secret-password",
 		OrganizationName: "Acme", Client: &cli,
 	})
 	require.NoError(e.t, err)

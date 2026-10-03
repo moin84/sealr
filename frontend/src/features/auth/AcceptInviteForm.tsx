@@ -3,10 +3,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { Field } from "@/components/form/Field";
 import { FormError } from "@/components/form/FormError";
-import { newPasswordFields, passwordsMatch } from "@/components/form/schemas";
+import { nameSchema, newPasswordFields, passwordsMatch } from "@/components/form/schemas";
 import { AuthCard } from "@/components/layout/AuthCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,8 @@ import { Input } from "@/components/ui/input";
 import { type S, api, call, errorMessage, roleLabel } from "@/lib/api";
 
 const schema = z
-  .object({ name: z.string().trim().min(1, "Enter your name").max(100), ...newPasswordFields })
-  .refine(...passwordsMatch);
+  .object({ name: nameSchema, ...newPasswordFields })
+  .check(passwordsMatch);
 
 /** Account creation for an invitee: name and password only (email comes from the invite). */
 export function AcceptInviteForm({ code, invite }: { code: string; invite: S["InvitationLookup"] }) {

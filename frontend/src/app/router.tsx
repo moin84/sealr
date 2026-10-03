@@ -1,17 +1,26 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, createRoute, createRouter, redirect } from "@tanstack/react-router";
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  redirect,
+} from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageSpinner } from "@/components/layout/FullPage";
-import { AuditPage } from "@/features/audit/AuditPage";
-import { InvitePage } from "@/features/auth/InvitePage";
 import { LoginPage } from "@/features/auth/LoginPage";
-import { SetupPage } from "@/features/auth/SetupPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
-import { ProjectPage } from "@/features/project/ProjectPage";
 import { q } from "@/lib/queries";
 import { Root } from "./Root";
 
 type Ctx = { queryClient: QueryClient };
+
+// Pages most visits never open load on demand, keeping the first download small.
+const SetupPage = lazyRouteComponent(() => import("@/features/auth/SetupPage"), "SetupPage");
+const InvitePage = lazyRouteComponent(() => import("@/features/auth/InvitePage"), "InvitePage");
+const ProjectPage = lazyRouteComponent(() => import("@/features/project/ProjectPage"), "ProjectPage");
+const AuditPage = lazyRouteComponent(() => import("@/features/audit/AuditPage"), "AuditPage");
+const AccountPage = lazyRouteComponent(() => import("@/features/account/AccountPage"), "AccountPage");
 
 async function isLoggedIn(qc: QueryClient) {
   try {
@@ -65,6 +74,7 @@ const routeTree = rootRoute.addChildren([
     createRoute({ getParentRoute: () => appRoute, path: "/", component: DashboardPage }),
     createRoute({ getParentRoute: () => appRoute, path: "/projects/$slug", component: ProjectPage }),
     createRoute({ getParentRoute: () => appRoute, path: "/audit", component: AuditPage }),
+    createRoute({ getParentRoute: () => appRoute, path: "/account", component: AccountPage }),
   ]),
 ]);
 

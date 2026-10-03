@@ -16,10 +16,12 @@ import (
 
 const rateLimitWindow = time.Minute
 
-// Brute-forceable endpoints get a much stricter rate limit (AuthRateLimit).
+// Brute-forceable endpoints (anything that checks a password or code) get a
+// much stricter rate limit (AuthRateLimit).
 var sensitivePaths = map[string]bool{
 	"/api/v1/setup/verify": true, "/api/v1/setup": true, "/api/v1/auth/login": true,
 	"/api/v1/invitations/lookup": true, "/api/v1/invitations/accept": true,
+	"/api/v1/me/email": true, "/api/v1/me/password": true,
 }
 
 // Handler builds the full HTTP handler: the API under /api and the web app

@@ -85,6 +85,51 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
         default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateProfile
+      description: Change the caller's display name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProfileRequest" }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/me/email:
+    put:
+      operationId: changeEmail
+      description: Change the caller's email. Requires the current password; emails are unique (case-insensitive).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeEmailRequest" }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/me/password:
+    put:
+      operationId: changePassword
+      description: Change the caller's password. Requires the current password and signs out every other session.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "204": { description: Password changed }
+        default: { $ref: "#/components/responses/Error" }
 
   /api/v1/invitations/lookup:
     post:
@@ -581,6 +626,11 @@ components:
       format: email
       maxLength: 254
 
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 100
+
     SecretKey:
       type: string
       pattern: "^[A-Za-z_][A-Za-z0-9_.-]*$"
@@ -613,12 +663,12 @@ components:
 
     SetupRequest:
       type: object
-      required: [code, email, password, organization_name]
+      required: [code, name, email, password, organization_name]
       properties:
         code: { type: string, minLength: 1, maxLength: 512 }
         email: { $ref: "#/components/schemas/Email" }
         password: { $ref: "#/components/schemas/Password" }
-        name: { type: string, maxLength: 100 }
+        name: { $ref: "#/components/schemas/PersonName" }
         organization_name: { type: string, minLength: 1, maxLength: 100 }
         client: { $ref: "#/components/schemas/ClientKind" }
 
@@ -665,6 +715,26 @@ components:
         can_invite:
           type: boolean
           description: True for the super admin and for anyone who is admin of at least one project.
+
+    UpdateProfileRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/PersonName" }
+
+    ChangeEmailRequest:
+      type: object
+      required: [email, current_password]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        current_password: { type: string, minLength: 1, maxLength: 256 }
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, minLength: 1, maxLength: 256 }
+        new_password: { $ref: "#/components/schemas/Password" }
 
     InvitationCodeRequest:
       type: object
