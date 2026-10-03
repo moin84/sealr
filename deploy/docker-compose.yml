@@ -1,16 +1,18 @@
 # Sealr: Postgres + Sealr + Caddy (automatic HTTPS).
 #
-# This file and .env are all you need; every setting lives in .env.
+# This file and .env are all you need: settings live in .env, and secrets in
+# root-only files under ./secrets that you create once (see .env.example).
 #
-#   cp .env.example .env && chmod 600 .env     # fill in the required values
+#   cp .env.example .env                       # set SEALR_DOMAIN
+#   # create ./secrets as described in .env.example
 #   docker compose up -d db
 #   docker compose run --rm sealr migrate up   # migrations are always manual
 #   docker compose up -d
 #
-# Then open https://$SEALR_DOMAIN/setup and enter SEALR_SUPER_ADMIN_CODE.
+# Then open https://$SEALR_DOMAIN/setup and enter the code from secrets/super_admin_code.
 #
 # Optional services are enabled with COMPOSE_PROFILES in .env:
-#   db     bundled Postgres  (leave out to use your own, via SEALR_DATABASE_URL)
+#   db     bundled Postgres  (leave out to use your own, via secrets/database_url)
 #   caddy  bundled HTTPS proxy (leave out to use your own proxy or load balancer)
 
 name: sealr
@@ -77,10 +79,7 @@ services:
       SEALR_ARGON2_PARALLELISM: ${SEALR_ARGON2_PARALLELISM:-}
       SEALR_AUDIT_RETENTION: ${SEALR_AUDIT_RETENTION:-}
       GOMEMLIMIT: ${SEALR_GOMEMLIMIT:-150MiB}
-    secrets:
-      - { source: database_url, uid: "65532", mode: 0400 }
-      - { source: master_key, uid: "65532", mode: 0400 }
-      - { source: super_admin_code, uid: "65532", mode: 0400 }
+    secrets: [database_url, master_key, super_admin_code]
     # For your own proxy on the host; loopback-only unless SEALR_BIND changes.
     ports:
       - "${SEALR_BIND:-127.0.0.1}:${SEALR_PORT:-8080}:8080"
@@ -124,17 +123,18 @@ configs:
         reverse_proxy sealr:8080
       }
 
-# Secret values come from .env and are mounted as files under /run/secrets,
-# so they never appear in the containers' environment or `docker inspect`.
+# Secrets are files in SEALR_SECRETS_DIR (see .env.example for how to create
+# them), bind-mounted read-only under /run/secrets. They never appear in .env,
+# the containers' environment or `docker inspect`.
 secrets:
   database_url:
-    environment: SEALR_DATABASE_URL
+    file: ${SEALR_SECRETS_DIR:-./secrets}/database_url
   master_key:
-    environment: SEALR_MASTER_KEY
+    file: ${SEALR_SECRETS_DIR:-./secrets}/master_key
   super_admin_code:
-    environment: SEALR_SUPER_ADMIN_CODE
+    file: ${SEALR_SECRETS_DIR:-./secrets}/super_admin_code
   postgres_password:
-    environment: POSTGRES_PASSWORD
+    file: ${SEALR_SECRETS_DIR:-./secrets}/postgres_password
 
 volumes:
   db-data:

@@ -49,25 +49,25 @@ Requirements: a server with Docker Compose v2.24+ and a domain pointing at it. Y
 ```sh
 mkdir sealr && cd sealr
 # put docker-compose.yml and .env.example here
-cp .env.example .env && chmod 600 .env
-# fill in the REQUIRED block of .env (the comments show how to generate each value)
+cp .env.example .env           # set SEALR_DOMAIN
+# create ./secrets with the commands in the SECRETS block of .env
 docker compose up -d db
 docker compose run --rm sealr migrate up
 docker compose up -d
 ```
 
-Open `https://<your domain>/setup` and enter `SEALR_SUPER_ADMIN_CODE`. Then create the super admin account and name your organization. Until this is done, every page and CLI call answers **No access**, and setup can only be done once.
+Open `https://<your domain>/setup` and enter the code from `secrets/super_admin_code` (`sudo cat secrets/super_admin_code`). Then create the super admin account and name your organization. Until this is done, every page and CLI call answers **No access**, and setup can only be done once.
 
-**Back up `SEALR_MASTER_KEY`.** Without it, the stored secrets cannot be decrypted. Back up the Postgres volume as well.
+**Back up `secrets/master_key`.** Without it, the stored secrets cannot be decrypted. Back up the Postgres volume as well.
 
-Secret values in `.env` reach the server as files under `/run/secrets`, never as environment variables.
+Secrets never go in `.env`. Each one is a separate mode-400 file in `secrets/`, owned by the container user that reads it. It is bind-mounted read-only under `/run/secrets`, so it never appears in an environment variable or in `docker inspect`. The server container keeps a read-only root filesystem.
 
 ### Configuration and sizing
 
 Everything is set in `.env`, and [`.env.example`](deploy/.env.example) documents each option with its default:
 
 - **Resources:** CPU and memory limits per container, the Go memory limit, Postgres `shared_buffers` and `max_connections`, and log rotation. The defaults fit 1 vCPU / 1 GB with about 10 users, and the file includes a preset for large teams.
-- **Bring your own database or proxy:** remove `db` or `caddy` from `COMPOSE_PROFILES`. For your own database, set `SEALR_DATABASE_URL`. For your own proxy, it can reach the server on `SEALR_BIND:SEALR_PORT`.
+- **Bring your own database or proxy:** remove `db` or `caddy` from `COMPOSE_PROFILES`. For your own database, put its URL in `secrets/database_url`. For your own proxy, it can reach the server on `SEALR_BIND:SEALR_PORT`.
 - **Server behaviour:** rate limits, login lockout, session lifetimes, password hashing cost and audit log retention.
 
 ### Migrations are manual
@@ -85,17 +85,18 @@ To upgrade: back up the database, set the new `SEALR_VERSION` in `.env`, run `do
 ### Rotating the master key
 
 ```sh
-docker compose run --rm -T sealr gen-key > master_key.new && chmod 600 master_key.new
+docker compose run --rm -T sealr gen-key | sudo tee secrets/master_key.new >/dev/null
 docker compose stop sealr
-docker compose run --rm -T sealr rotate-master-key --new-key-file /dev/stdin < master_key.new
-# put the contents of master_key.new into SEALR_MASTER_KEY in .env, then:
+sudo cat secrets/master_key.new | docker compose run --rm -T sealr rotate-master-key --new-key-file /dev/stdin
+sudo mv secrets/master_key secrets/master_key.old && sudo mv secrets/master_key.new secrets/master_key
+sudo chown 65532:65532 secrets/master_key && sudo chmod 400 secrets/master_key
 docker compose up -d sealr
-shred -u master_key.new   # after backing up the new key
+# back up the new key, then: sudo shred -u secrets/master_key.old
 ```
 
 ### Server configuration
 
-The server reads these variables. With Compose, set them in `.env`.
+The server reads these variables. With Compose, set them in `.env`. The secrets come from `secrets/` as `*_FILE` paths.
 
 | Variable | Default | |
 |---|---|---|
