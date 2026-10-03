@@ -44,7 +44,7 @@ Key names (not values) are stored in plaintext so they can be listed and diffed.
 
 ## Deploy (Docker Compose)
 
-Requirements: a server with Docker Compose v2.24+ and a domain pointing at it. You need only two files from [`deploy/`](deploy/): `docker-compose.yml` and `.env.example`. The server image is pulled from `ghcr.io/moin84/sealr-server`.
+Requirements: a server with Docker Compose v2.24+ and a domain pointing at it. For a full step-by-step AWS EC2 setup with automatic Namecheap DNS, see [deploy/AWS-EC2.md](deploy/AWS-EC2.md). You need only two files from [`deploy/`](deploy/): `docker-compose.yml` and `.env.example`. The server image is pulled from `ghcr.io/moin84/sealr-server`.
 
 ```sh
 mkdir sealr && cd sealr
