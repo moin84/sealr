@@ -36,6 +36,11 @@ secret management:
 under a project, only project admin can create folders, like prod, staging, dev. and under this folder he can add files, like .env.backend. other member who can edit can only edit the env, can't create folder or file.
 there will be options to add env, 1. one by one add, 2. choose env file, 3. paste env. also there will be option to update a value or add new key or delete key. there will have undo feature if user make mistake when update, delete or add.
 
+encryption:
+here every keys will be stored in encrypted, when a value added in web, then it will be encrypted first then stored, then when fetch it will be uncrypted when seen. also using cli when sending to cloud it will be encrypted first then will be sent through internet.
+
+
+
 cli:
 login: it will ask the email and then password.
 

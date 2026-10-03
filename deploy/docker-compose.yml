@@ -1,0 +1,147 @@
+# Sealr: Postgres + Sealr + Caddy (automatic HTTPS).
+#
+# This file and .env are all you need; every setting lives in .env.
+#
+#   cp .env.example .env && chmod 600 .env     # fill in the required values
+#   docker compose up -d db
+#   docker compose run --rm sealr migrate up   # migrations are always manual
+#   docker compose up -d
+#
+# Then open https://$SEALR_DOMAIN/setup and enter SEALR_SUPER_ADMIN_CODE.
+#
+# Optional services are enabled with COMPOSE_PROFILES in .env:
+#   db     bundled Postgres  (leave out to use your own, via SEALR_DATABASE_URL)
+#   caddy  bundled HTTPS proxy (leave out to use your own proxy or load balancer)
+
+name: sealr
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-10m}
+    max-file: "${LOG_MAX_FILES:-3}"
+
+services:
+  db:
+    image: postgres:${POSTGRES_VERSION:-17}-alpine
+    profiles: [db]
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${DB_SHARED_BUFFERS:-64MB}
+      - -c
+      - max_connections=${DB_MAX_CONNECTIONS:-30}
+    environment:
+      POSTGRES_USER: sealr
+      POSTGRES_DB: sealr
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sealr -d sealr"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "${DB_CPUS:-1}", memory: "${DB_MEMORY:-384M}" }
+    logging: *logging
+    networks: [internal]
+
+  sealr:
+    image: ${SEALR_IMAGE:-ghcr.io/moin84/sealr-server}:${SEALR_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy, required: false }
+    # Empty values fall back to the server's built-in defaults.
+    environment:
+      SEALR_DATABASE_URL_FILE: /run/secrets/database_url
+      SEALR_MASTER_KEY_FILE: /run/secrets/master_key
+      SEALR_SUPER_ADMIN_CODE_FILE: /run/secrets/super_admin_code
+      SEALR_TRUST_PROXY: ${SEALR_TRUST_PROXY:-true}
+      SEALR_COOKIE_SECURE: ${SEALR_COOKIE_SECURE:-}
+      SEALR_TRUSTED_ORIGINS: ${SEALR_TRUSTED_ORIGINS:-}
+      SEALR_LOG_LEVEL: ${SEALR_LOG_LEVEL:-}
+      SEALR_WEB_SESSION_TTL: ${SEALR_WEB_SESSION_TTL:-}
+      SEALR_CLI_SESSION_TTL: ${SEALR_CLI_SESSION_TTL:-}
+      SEALR_INVITE_TTL: ${SEALR_INVITE_TTL:-}
+      SEALR_RATE_LIMIT: ${SEALR_RATE_LIMIT:-}
+      SEALR_AUTH_RATE_LIMIT: ${SEALR_AUTH_RATE_LIMIT:-}
+      SEALR_MAX_BODY_BYTES: ${SEALR_MAX_BODY_BYTES:-}
+      SEALR_MAX_FAILED_LOGINS: ${SEALR_MAX_FAILED_LOGINS:-}
+      SEALR_LOCKOUT_DURATION: ${SEALR_LOCKOUT_DURATION:-}
+      SEALR_ARGON2_MEMORY_KIB: ${SEALR_ARGON2_MEMORY_KIB:-}
+      SEALR_ARGON2_ITERATIONS: ${SEALR_ARGON2_ITERATIONS:-}
+      SEALR_ARGON2_PARALLELISM: ${SEALR_ARGON2_PARALLELISM:-}
+      SEALR_AUDIT_RETENTION: ${SEALR_AUDIT_RETENTION:-}
+      GOMEMLIMIT: ${SEALR_GOMEMLIMIT:-150MiB}
+    secrets:
+      - { source: database_url, uid: "65532", mode: 0400 }
+      - { source: master_key, uid: "65532", mode: 0400 }
+      - { source: super_admin_code, uid: "65532", mode: 0400 }
+    # For your own proxy on the host; loopback-only unless SEALR_BIND changes.
+    ports:
+      - "${SEALR_BIND:-127.0.0.1}:${SEALR_PORT:-8080}:8080"
+    # Keys are held in mlock'd memory (memguard).
+    ulimits:
+      memlock: { soft: 67108864, hard: 67108864 }
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits: { cpus: "${SEALR_CPUS:-1}", memory: "${SEALR_MEMORY:-192M}" }
+    logging: *logging
+    networks: [internal, edge]
+
+  caddy:
+    image: caddy:${CADDY_VERSION:-2}-alpine
+    profiles: [caddy]
+    restart: unless-stopped
+    depends_on: [sealr]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    configs:
+      - { source: caddyfile, target: /etc/caddy/Caddyfile }
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    deploy:
+      resources:
+        limits: { cpus: "${CADDY_CPUS:-0.25}", memory: "${CADDY_MEMORY:-64M}" }
+    logging: *logging
+    networks: [edge]
+
+configs:
+  caddyfile:
+    content: |
+      ${SEALR_DOMAIN:?set SEALR_DOMAIN in .env} {
+        encode zstd gzip
+        reverse_proxy sealr:8080
+      }
+
+# Secret values come from .env and are mounted as files under /run/secrets,
+# so they never appear in the containers' environment or `docker inspect`.
+secrets:
+  database_url:
+    environment: SEALR_DATABASE_URL
+  master_key:
+    environment: SEALR_MASTER_KEY
+  super_admin_code:
+    environment: SEALR_SUPER_ADMIN_CODE
+  postgres_password:
+    environment: POSTGRES_PASSWORD
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:
+    internal: true
+  edge:

@@ -1,0 +1,969 @@
+openapi: 3.0.3
+info:
+  title: Sealr API
+  version: 1.0.0
+  description: Self-hosted secret manager API. Every route except /status and /setup/* returns 403 "No access" until the super admin has signed up.
+servers:
+  - url: /
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+paths:
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      security: []
+      responses:
+        "200":
+          description: Instance status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Status" }
+
+  /api/v1/setup/verify:
+    post:
+      operationId: verifySetupCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetupVerifyRequest" }
+      responses:
+        "204": { description: Code is valid }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/setup:
+    post:
+      operationId: setup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetupRequest" }
+      responses:
+        "201":
+          description: Super admin and organization created; session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      responses:
+        "204": { description: Session revoked }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/me:
+    get:
+      operationId: getMe
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/invitations/lookup:
+    post:
+      operationId: lookupInvitation
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InvitationCodeRequest" }
+      responses:
+        "200":
+          description: Invitation details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InvitationLookup" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AcceptInvitationRequest" }
+      responses:
+        "201":
+          description: Account created; session started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthResponse" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/invitations:
+    get:
+      operationId: listInvitations
+      responses:
+        "200":
+          description: Pending invitations visible to the caller
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invitations]
+                properties:
+                  invitations:
+                    type: array
+                    items: { $ref: "#/components/schemas/Invitation" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createInvitation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateInvitationRequest" }
+      responses:
+        "201":
+          description: Invitation created. The code is only returned once.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedInvitation" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/invitations/{invitationId}:
+    parameters:
+      - { $ref: "#/components/parameters/InvitationId" }
+    delete:
+      operationId: revokeInvitation
+      responses:
+        "204": { description: Revoked }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/users:
+    get:
+      operationId: listUsers
+      responses:
+        "200":
+          description: All users in the organization (super admin and project admins only)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      responses:
+        "200":
+          description: Projects the caller can access
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items: { $ref: "#/components/schemas/Project" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProjectRequest" }
+      responses:
+        "201":
+          description: Project created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+    get:
+      operationId: getProject
+      responses:
+        "200":
+          description: Project
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/members:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+    get:
+      operationId: listMembers
+      responses:
+        "200":
+          description: Project members
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [members]
+                properties:
+                  members:
+                    type: array
+                    items: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: addMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AddMemberRequest" }
+      responses:
+        "201":
+          description: Member added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/members/{userId}:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/UserId" }
+    put:
+      operationId: updateMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMemberRequest" }
+      responses:
+        "200":
+          description: Member updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: removeMember
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+    get:
+      operationId: listFolders
+      responses:
+        "200":
+          description: Folders and their files
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folders]
+                properties:
+                  folders:
+                    type: array
+                    items: { $ref: "#/components/schemas/Folder" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFolderRequest" }
+      responses:
+        "201":
+          description: Folder created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Folder" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+    delete:
+      operationId: deleteFolder
+      responses:
+        "204": { description: Deleted, including its files and history }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+    post:
+      operationId: createFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFileRequest" }
+      responses:
+        "201":
+          description: File created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EnvFile" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+    delete:
+      operationId: deleteFile
+      responses:
+        "204": { description: Deleted, including history }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/secrets:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+    get:
+      operationId: listSecrets
+      responses:
+        "200":
+          description: Decrypted secrets at the file's head commit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecretList" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: replaceSecrets
+      description: Replace the whole file. Keys missing from the request are deleted. Creates one commit with only the differences.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplaceSecretsRequest" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommitResult" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/secrets/{key}/history:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/SecretKey" }
+    get:
+      operationId: getKeyHistory
+      responses:
+        "200":
+          description: Every change to one key, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KeyHistory" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/commits:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+    get:
+      operationId: listCommits
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Commit log, newest first (no values)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [commits]
+                properties:
+                  commits:
+                    type: array
+                    items: { $ref: "#/components/schemas/CommitSummary" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createCommit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateCommitRequest" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommitResult" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/verify:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+    get:
+      operationId: verifyHistory
+      responses:
+        "200":
+          description: Hash-chain verification result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VerifyResult" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/commits/{commitId}:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+      - { $ref: "#/components/parameters/CommitId" }
+    get:
+      operationId: getCommit
+      responses:
+        "200":
+          description: Commit with decrypted before/after values
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommitDetail" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/projects/{slug}/folders/{folder}/files/{file}/commits/{commitId}/revert:
+    parameters:
+      - { $ref: "#/components/parameters/Slug" }
+      - { $ref: "#/components/parameters/FolderName" }
+      - { $ref: "#/components/parameters/FileName" }
+      - { $ref: "#/components/parameters/CommitId" }
+    post:
+      operationId: revertCommit
+      responses:
+        "200":
+          description: A new commit restoring the values from before the reverted commit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommitResult" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/audit:
+    get:
+      operationId: listAudit
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Audit log, newest first (super admin only)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items: { $ref: "#/components/schemas/AuditEntry" }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sealr_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 64 }
+    FolderName:
+      name: folder
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/FolderName" }
+    FileName:
+      name: file
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/FileName" }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CommitId:
+      name: commitId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+
+    Status:
+      type: object
+      required: [initialized]
+      properties:
+        initialized: { type: boolean }
+
+    Password:
+      type: string
+      minLength: 12
+      maxLength: 256
+
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+
+    SecretKey:
+      type: string
+      pattern: "^[A-Za-z_][A-Za-z0-9_.-]*$"
+      maxLength: 256
+
+    FolderName:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      maxLength: 64
+
+    FileName:
+      type: string
+      pattern: "^[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*$"
+      maxLength: 128
+
+    Role:
+      type: string
+      enum: [admin, editor, viewer]
+
+    ClientKind:
+      type: string
+      enum: [web, cli]
+      default: web
+
+    SetupVerifyRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 512 }
+
+    SetupRequest:
+      type: object
+      required: [code, email, password, organization_name]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 512 }
+        email: { $ref: "#/components/schemas/Email" }
+        password: { $ref: "#/components/schemas/Password" }
+        name: { type: string, maxLength: 100 }
+        organization_name: { type: string, minLength: 1, maxLength: 100 }
+        client: { $ref: "#/components/schemas/ClientKind" }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        password: { type: string, minLength: 1, maxLength: 256 }
+        client: { $ref: "#/components/schemas/ClientKind" }
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        token:
+          type: string
+          description: Bearer token, only returned when client is "cli". Web clients get an httpOnly cookie.
+
+    User:
+      type: object
+      required: [id, name, email, is_super_admin, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        is_super_admin: { type: boolean }
+        created_at: { type: string, format: date-time }
+
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    Me:
+      type: object
+      required: [user, organization_name]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        organization_name: { type: string }
+        can_invite:
+          type: boolean
+          description: True for the super admin and for anyone who is admin of at least one project.
+
+    InvitationCodeRequest:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 128 }
+
+    InvitationLookup:
+      type: object
+      required: [email, grants]
+      properties:
+        email: { type: string }
+        grants:
+          type: array
+          items: { $ref: "#/components/schemas/InvitationGrantView" }
+
+    AcceptInvitationRequest:
+      type: object
+      required: [code, name, password]
+      properties:
+        code: { type: string, minLength: 1, maxLength: 128 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        password: { $ref: "#/components/schemas/Password" }
+        client: { $ref: "#/components/schemas/ClientKind" }
+
+    InvitationGrant:
+      type: object
+      required: [project_slug, role]
+      properties:
+        project_slug: { type: string, maxLength: 64 }
+        role: { $ref: "#/components/schemas/Role" }
+
+    InvitationGrantView:
+      type: object
+      required: [project_slug, project_name, role]
+      properties:
+        project_slug: { type: string }
+        project_name: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+
+    CreateInvitationRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { $ref: "#/components/schemas/Email" }
+        grants:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/InvitationGrant" }
+
+    Invitation:
+      type: object
+      required: [id, email, grants, invited_by, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        grants:
+          type: array
+          items: { $ref: "#/components/schemas/InvitationGrantView" }
+        invited_by: { $ref: "#/components/schemas/UserRef" }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+
+    CreatedInvitation:
+      type: object
+      required: [invitation, code]
+      properties:
+        invitation: { $ref: "#/components/schemas/Invitation" }
+        code: { type: string }
+
+    Project:
+      type: object
+      required: [id, name, slug, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { type: string, format: date-time }
+
+    CreateProjectRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+
+    Member:
+      type: object
+      required: [user, role, added_at]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        role: { $ref: "#/components/schemas/Role" }
+        added_at: { type: string, format: date-time }
+
+    AddMemberRequest:
+      type: object
+      required: [user_id, role]
+      properties:
+        user_id: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/Role" }
+
+    UpdateMemberRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+
+    Folder:
+      type: object
+      required: [id, name, files]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/EnvFile" }
+
+    EnvFile:
+      type: object
+      required: [id, name, secret_count, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        head_commit_id: { type: string, format: uuid, nullable: true }
+        secret_count: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    CreateFolderRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/FolderName" }
+
+    CreateFileRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/FileName" }
+
+    Secret:
+      type: object
+      required: [key, value, updated_by, updated_at, commit_id]
+      properties:
+        key: { type: string }
+        value: { type: string }
+        updated_by: { $ref: "#/components/schemas/UserRef" }
+        updated_at: { type: string, format: date-time }
+        commit_id: { type: string, format: uuid }
+
+    SecretList:
+      type: object
+      required: [secrets]
+      properties:
+        head_commit_id: { type: string, format: uuid, nullable: true }
+        secrets:
+          type: array
+          items: { $ref: "#/components/schemas/Secret" }
+
+    KeyValue:
+      type: object
+      required: [key, value]
+      properties:
+        key: { $ref: "#/components/schemas/SecretKey" }
+        value: { type: string, maxLength: 65536 }
+
+    ChangeOp:
+      type: string
+      enum: [set, delete]
+
+    Change:
+      type: object
+      required: [key, op]
+      properties:
+        key: { $ref: "#/components/schemas/SecretKey" }
+        op: { $ref: "#/components/schemas/ChangeOp" }
+        value:
+          type: string
+          maxLength: 65536
+          description: Required when op is "set".
+
+    CreateCommitRequest:
+      type: object
+      required: [changes]
+      properties:
+        message: { type: string, maxLength: 500 }
+        base_commit_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: If set, the commit is rejected with 409 when the file's head has moved on.
+        changes:
+          type: array
+          minItems: 1
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/Change" }
+
+    ReplaceSecretsRequest:
+      type: object
+      required: [secrets]
+      properties:
+        message: { type: string, maxLength: 500 }
+        base_commit_id: { type: string, format: uuid, nullable: true }
+        secrets:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/KeyValue" }
+
+    CommitResult:
+      type: object
+      required: [changed]
+      properties:
+        changed:
+          type: boolean
+          description: False when the request matched the current state and no commit was created.
+        commit: { $ref: "#/components/schemas/CommitSummary" }
+
+    ChangeSummary:
+      type: object
+      required: [key, op]
+      properties:
+        key: { type: string }
+        op: { $ref: "#/components/schemas/ChangeOp" }
+
+    CommitSummary:
+      type: object
+      required: [id, author, message, created_at, hash, changes]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        author: { $ref: "#/components/schemas/UserRef" }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+        hash: { type: string }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/ChangeSummary" }
+
+    ChangeDetail:
+      type: object
+      required: [key, op]
+      properties:
+        key: { type: string }
+        op: { $ref: "#/components/schemas/ChangeOp" }
+        old_value: { type: string, nullable: true }
+        new_value: { type: string, nullable: true }
+
+    CommitDetail:
+      type: object
+      required: [id, author, message, created_at, hash, changes]
+      properties:
+        id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        author: { $ref: "#/components/schemas/UserRef" }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+        hash: { type: string }
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/ChangeDetail" }
+
+    KeyHistoryEntry:
+      type: object
+      required: [commit_id, author, message, created_at, op]
+      properties:
+        commit_id: { type: string, format: uuid }
+        author: { $ref: "#/components/schemas/UserRef" }
+        message: { type: string }
+        created_at: { type: string, format: date-time }
+        op: { $ref: "#/components/schemas/ChangeOp" }
+        value: { type: string, nullable: true }
+
+    KeyHistory:
+      type: object
+      required: [key, entries]
+      properties:
+        key: { type: string }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/KeyHistoryEntry" }
+
+    VerifyResult:
+      type: object
+      required: [valid, commits_checked]
+      properties:
+        valid: { type: boolean }
+        commits_checked: { type: integer }
+        broken_at:
+          type: string
+          format: uuid
+          nullable: true
+          description: First commit whose stored hash does not match its recomputed hash.
+
+    AuditEntry:
+      type: object
+      required: [id, action, target, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        actor: { $ref: "#/components/schemas/UserRef" }
+        action: { type: string }
+        target: { type: string }
+        ip: { type: string }
+        created_at: { type: string, format: date-time }
