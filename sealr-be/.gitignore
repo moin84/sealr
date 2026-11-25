@@ -1,0 +1,8 @@
+# Key material and real environment files must never be committed.
+*.key
+bootstrap/
+.env
+.env.*
+!.env.*.example
+
+/bin/

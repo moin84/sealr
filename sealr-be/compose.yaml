@@ -1,0 +1,46 @@
+# Shared services. Always combine with an environment's env file and override:
+#   docker compose --env-file .env.dev  -f compose.yaml -f compose.dev.yaml  ...
+#   docker compose --env-file .env.prod -f compose.yaml -f compose.prod.yaml ...
+# or use the Makefile: `make up ENV=dev`, `make superadmin ENV=prod`.
+
+services:
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-17}-alpine
+    environment:
+      POSTGRES_DB: ${SEALR_DB_NAME:?set SEALR_DB_NAME}
+      POSTGRES_USER: ${SEALR_DB_USER:?set SEALR_DB_USER}
+      POSTGRES_PASSWORD: ${SEALR_DB_PASSWORD:?set SEALR_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+
+  # One-off commands only, until there is a server:
+  #   make superadmin ENV=dev
+  sealr:
+    profiles: ["tools"]
+    environment:
+      SEALR_ENV: ${SEALR_ENV:?set SEALR_ENV}
+      SEALR_DB_HOST: postgres
+      SEALR_DB_PORT: "5432"
+      SEALR_DB_NAME: ${SEALR_DB_NAME}
+      SEALR_DB_USER: ${SEALR_DB_USER}
+      SEALR_DB_PASSWORD: ${SEALR_DB_PASSWORD}
+      SEALR_DB_SSLMODE: ${SEALR_DB_SSLMODE:?set SEALR_DB_SSLMODE}
+      SEALR_MASTER_KEY_FILE: /bootstrap/master.key
+    volumes:
+      - ./bootstrap:/bootstrap
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+
+networks:
+  backend:
+
+volumes:
+  pgdata:

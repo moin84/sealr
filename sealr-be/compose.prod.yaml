@@ -1,0 +1,20 @@
+# Production: hardened image; Postgres is not reachable from outside Docker.
+services:
+  postgres:
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  sealr:
+    build:
+      context: .
+      target: prod
+      args:
+        VERSION: ${SEALR_VERSION:-dev}
+    image: ${SEALR_IMAGE:-sealr}:${SEALR_VERSION:-latest}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  backend:
+    internal: true # no route to the outside world

@@ -1,0 +1,20 @@
+# Development: runs the current source with `go run`; Postgres is reachable
+# from the host on 127.0.0.1 for local tools.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${SEALR_DB_PUBLISHED_PORT:-5432}:5432"
+
+  sealr:
+    build:
+      context: .
+      target: dev
+    image: sealr:dev
+    volumes:
+      - .:/src
+      - gomodcache:/go/pkg/mod
+      - gobuildcache:/go/cache/build
+
+volumes:
+  gomodcache:
+  gobuildcache:
