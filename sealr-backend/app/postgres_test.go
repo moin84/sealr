@@ -167,6 +167,7 @@ END $$`); err != nil {
 		t.Fatal(err)
 	}
 	testOpaqueWorkspaceSignupLogin(t, ctx, db)
+	testProjectAdminAndArchive(t, ctx, db, store)
 }
 
 func verifyOpaqueResetMigration(t *testing.T, ctx context.Context, db *sql.DB) {
@@ -208,6 +209,82 @@ INSERT INTO audit_log(actor,project,write,status) VALUES('legacy-user','legacy-p
 	}
 }
 
+func testProjectAdminAndArchive(t *testing.T, ctx context.Context, db *sql.DB, store application) {
+	t.Helper()
+	superID, err := accounts.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	normalID, err := accounts.NewID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash, err := accounts.HashPassword("synthetic-admin-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO web_users(id,name,email,password_hash,role) VALUES($1,$2,$3,$4,$5)`,
+		superID, "Archive Admin", "archive-admin@example.test", hash, web.RoleSuperAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO web_users(id,name,email,password_hash,role) VALUES($1,$2,$3,$4,$5)`,
+		normalID, "Archive Normal", "archive-normal@example.test", hash, web.RoleUser); err != nil {
+		t.Fatal(err)
+	}
+	project, err := store.CreateProject(ctx, superID, "Archive me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invitation, err := store.Invite(ctx, superID, project.Slug, "archive-admin@example.test", web.ProjectAdmin)
+	if err != nil {
+		t.Fatalf("super admin invite: %v", err)
+	}
+	if invitation.Role != web.ProjectAdmin {
+		t.Fatalf("invite role = %q, want admin", invitation.Role)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO web_members(project_id,user_id,role) VALUES($1,$2,$3)`,
+		project.ID, normalID, web.ProjectAdmin); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_key_requests WHERE project_id=$1", project.ID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_invitations WHERE project_id=$1", project.ID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_members WHERE project_id=$1", project.ID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_projects WHERE id=$1", project.ID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_sessions WHERE user_id IN ($1,$2)", superID, normalID)
+		_, _ = db.ExecContext(context.Background(), "DELETE FROM web_users WHERE id IN ($1,$2)", superID, normalID)
+	})
+
+	admin, err := store.AdminProject(ctx, superID, project.Slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(admin.Members) != 0 || len(admin.Invitations) != 1 || admin.Invitations[0].Email != "archive-admin@example.test" {
+		t.Fatalf("admin view members=%d invitations=%d, want one pending invitation", len(admin.Members), len(admin.Invitations))
+	}
+	if err := store.ArchiveProject(ctx, normalID, project.Slug); !errors.Is(err, web.ErrForbidden) {
+		t.Fatalf("normal user archive error = %v, want forbidden", err)
+	}
+	if err := store.ArchiveProject(ctx, superID, project.Slug); err != nil {
+		t.Fatalf("super admin archive: %v", err)
+	}
+	if _, err := store.AdminProject(ctx, superID, project.Slug); !errors.Is(err, web.ErrNotFound) {
+		t.Fatalf("archived project admin view error = %v, want not found", err)
+	}
+	summaries, err := store.Projects(ctx, superID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, summary := range summaries {
+		if summary.Slug == project.Slug {
+			t.Fatalf("archived project still listed: %s", project.Slug)
+		}
+	}
+	if _, err := store.Project(ctx, superID, project.Slug); !errors.Is(err, web.ErrForbidden) {
+		t.Fatalf("super admin regular project view after archive = %v, want forbidden", err)
+	}
+}
+
 func testOpaqueWorkspaceSignupLogin(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	store := application{db: db}
@@ -243,13 +320,23 @@ func testOpaqueWorkspaceSignupLogin(t *testing.T, ctx context.Context, db *sql.D
 	}
 	newEmail := "opaque-member@example.test"
 	removedEmail := "opaque-removed@example.test"
-	project, invitation, err := store.CreateProject(ctx, super.ID, "Opaque test project", newEmail)
+	project, err := store.CreateProject(ctx, super.ID, "Opaque test project")
 	if err != nil {
-		t.Fatalf("create project and initial invitation: %v", err)
+		t.Fatalf("create project: %v", err)
 	}
-	pending, err := store.InitialAdminInvitation(ctx, super.ID, project.Slug)
-	if err != nil || pending == nil || pending.Code != invitation.Code || invitation.Role != web.ProjectAdmin {
-		t.Fatalf("initial admin invitation was not available to the super admin: %v", err)
+	invitation, err := store.Invite(ctx, super.ID, project.Slug, newEmail, web.ProjectAdmin)
+	if err != nil {
+		t.Fatalf("super admin invite: %v", err)
+	}
+	if invitation.Role != web.ProjectAdmin {
+		t.Fatalf("super admin invite role = %q, want admin", invitation.Role)
+	}
+	admin, err := store.AdminProject(ctx, super.ID, project.Slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(admin.Members) != 0 || len(admin.Invitations) != 1 || admin.Invitations[0].Email != newEmail {
+		t.Fatalf("admin view missing pending invitation: members=%d invitations=%d", len(admin.Members), len(admin.Invitations))
 	}
 	summaries, err := store.Projects(ctx, super.ID)
 	if err != nil {
@@ -338,9 +425,18 @@ func testOpaqueWorkspaceSignupLogin(t *testing.T, ctx context.Context, db *sql.D
 		t.Fatalf("finish OPAQUE invitation signup: %+v %v", created, err)
 	}
 
-	pending, err = store.InitialAdminInvitation(ctx, super.ID, project.Slug)
-	if err != nil || pending != nil {
-		t.Fatalf("accepted invitation is still available: %v", err)
+	admin, err = store.AdminProject(ctx, super.ID, project.Slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberFound := false
+	for _, member := range admin.Members {
+		if member.UserID == created.User.ID {
+			memberFound = true
+		}
+	}
+	if !memberFound {
+		t.Fatal("accepted invitation did not add the project member")
 	}
 
 	loginClient, err := configuration.Client()
@@ -410,6 +506,127 @@ func testOpaqueWorkspaceSignupLogin(t *testing.T, ctx context.Context, db *sql.D
 	if bytes.Contains(eventBody, marker) {
 		t.Fatal("plaintext synthetic secret was stored in the event log")
 	}
+
+	t.Run("password rotation", func(t *testing.T) {
+		newPassword := "synthetic-rotated-password"
+		currentClient, err := configuration.Client()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke1, err := currentClient.GenerateKE1([]byte("synthetic-new-member-password"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		newClient, err := configuration.Client()
+		if err != nil {
+			t.Fatal(err)
+		}
+		registrationInit, err := newClient.RegistrationInit([]byte(newPassword))
+		if err != nil {
+			t.Fatal(err)
+		}
+		challenge, err := store.PasswordChangeStart(ctx, created.User.ID, web.PasswordChangeStart{
+			CurrentLoginRequest:    ke1.Serialize(),
+			NewRegistrationRequest: registrationInit.Serialize(),
+		})
+		if err != nil {
+			t.Fatalf("start password change: %v", err)
+		}
+		deserializer, err := configuration.Deserializer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke2, err := deserializer.KE2(challenge.LoginResponse)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke3, _, _, err := currentClient.GenerateKE3(ke2, []byte("opaque-member@example.test"), []byte("sealr"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		registrationResponse, err := deserializer.RegistrationResponse(challenge.RegistrationResponse)
+		if err != nil {
+			t.Fatal(err)
+		}
+		registrationRecord, newExportKey, err := newClient.RegistrationFinalize(registrationResponse,
+			[]byte("opaque-member@example.test"), []byte("sealr"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rotatedBundle, err := protocolidentity.EncryptBundle(newExportKey, created.User.ID, []byte("rotated-identity"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.PasswordChangeFinish(ctx, created.User.ID, memberAuth.Token, web.PasswordChangeFinish{
+			LoginToken:         challenge.LoginToken,
+			LoginFinishRequest: ke3.Serialize(),
+			RegistrationRecord: registrationRecord.Serialize(),
+			EncryptedIdentity:  rotatedBundle,
+		}); err != nil {
+			t.Fatalf("finish password change: %v", err)
+		}
+
+		loginClient, err := configuration.Client()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke1New, err := loginClient.GenerateKE1([]byte(newPassword))
+		if err != nil {
+			t.Fatal(err)
+		}
+		loginChallenge, err := store.OpaqueLoginStart(ctx, web.OpaqueLoginStart{
+			Email: "opaque-member@example.test", Request: ke1New.Serialize(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke2New, err := deserializer.KE2(loginChallenge.Response)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke3New, _, newLoginExportKey, err := loginClient.GenerateKE3(ke2New, []byte("opaque-member@example.test"), []byte("sealr"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		loggedIn, _, err := store.OpaqueLoginFinish(ctx, web.OpaqueLoginFinish{
+			Token: loginChallenge.Token, Request: ke3New.Serialize(),
+		})
+		if err != nil || loggedIn.User.ID != created.User.ID {
+			t.Fatalf("login with rotated password failed: %+v %v", loggedIn, err)
+		}
+		opened, err := protocolidentity.DecryptBundle(newLoginExportKey, loggedIn.User.ID, loggedIn.EncryptedIdentity)
+		if err != nil || string(opened) != "rotated-identity" {
+			t.Fatalf("rotated identity did not decrypt: %v %q", err, opened)
+		}
+
+		oldClient, err := configuration.Client()
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke1Old, err := oldClient.GenerateKE1([]byte("synthetic-new-member-password"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		oldChallenge, err := store.OpaqueLoginStart(ctx, web.OpaqueLoginStart{
+			Email: "opaque-member@example.test", Request: ke1Old.Serialize(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke2Old, err := deserializer.KE2(oldChallenge.Response)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ke3Old, _, _, err := oldClient.GenerateKE3(ke2Old, []byte("opaque-member@example.test"), []byte("sealr"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.OpaqueLoginFinish(ctx, web.OpaqueLoginFinish{
+			Token: oldChallenge.Token, Request: ke3Old.Serialize(),
+		}); err == nil {
+			t.Fatal("old password still works after rotation")
+		}
+	})
 
 	t.Run("super admin cannot access secret history or write snapshots", func(t *testing.T) {
 		if _, err := db.ExecContext(ctx, "UPDATE web_users SET role=$1 WHERE id=$2", web.RoleSuperAdmin, created.User.ID); err != nil {

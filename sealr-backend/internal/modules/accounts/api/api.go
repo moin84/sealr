@@ -22,6 +22,8 @@ type Store interface {
 	FindByEmail(context.Context, string) (Account, error)
 	FindByID(context.Context, string) (Account, error)
 	InsertUser(context.Context, Account) error
+	UpdateCredential(context.Context, string, []byte, []byte) error
+	DeleteOtherSessions(context.Context, string, []byte) error
 	CreateSession(context.Context, []byte, string, string, time.Time, time.Time) error
 	DeleteSession(context.Context, []byte) error
 	ListByIDs(context.Context, []string) (map[string]Account, error)

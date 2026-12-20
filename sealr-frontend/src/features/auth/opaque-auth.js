@@ -1,5 +1,5 @@
 import * as opaque from "@serenity-kit/opaque";
-import { createAccountIdentity, decodeBase64, encodeBase64, encryptIdentityBundle } from "./secrets-crypto.mjs";
+import { createAccountIdentity, decodeBase64, encodeBase64, encryptIdentityBundle } from "../../shared/crypto.js";
 
 const identifiers = email => ({ client: email.trim().toLowerCase(), server: "sealr" });
 
@@ -77,12 +77,13 @@ async function login(form, password, csrf) {
   }, csrf);
   const encryptedIdentity = encodeBase64(decodeBase64(completed.EncryptedIdentity));
   // Verify the bundle before saving the client-only OPAQUE export key.
-  const { decryptIdentityBundle } = await import("./secrets-crypto.mjs");
+  const { decryptIdentityBundle } = await import("../../shared/crypto.js");
   await decryptIdentityBundle(decodeBase64(result.exportKey), completed.User.ID, decodeBase64(encryptedIdentity));
   rememberIdentity(completed.User.ID, result.exportKey, encryptedIdentity);
   return "/";
 }
 
+export function initOpaqueAuth() {
 for (const form of document.querySelectorAll("form[data-opaque-auth]")) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -110,4 +111,6 @@ for (const form of document.querySelectorAll("form[data-opaque-auth]")) {
       passwordField.focus();
     }
   });
+}
+
 }

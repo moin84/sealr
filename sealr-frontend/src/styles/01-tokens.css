@@ -1,0 +1,45 @@
+:root {
+  /* Ink and surfaces */
+  --ink: #10231d;
+  --muted: #52685f;
+  --faint: #6b7f77;
+  --paper: #f3f6f4;
+  --surface: #ffffff;
+  --surface-2: #f0f5f2;
+  --line: #d8e2dc;
+  --line-strong: #b9cbc2;
+
+  /* Brand */
+  --forest: #0f3b31;
+  --forest-2: #175244;
+  --mint: #a9e8c4;
+  --mint-soft: #dff3e8;
+  --mint-deep: #0e5c41;
+  --badge: #e3f3ea;
+
+  /* State */
+  --danger: #8f1d1d;
+  --danger-bg: #fceeee;
+  --danger-line: #f0c7c7;
+  --notice: #e6f4ec;
+  --notice-line: #b9e2cd;
+  --code: #173c31;
+  --focus: #0a6b49;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(16, 44, 36, 0.06), 0 8px 24px rgba(16, 44, 36, 0.06);
+  --shadow: 0 18px 48px rgba(12, 40, 32, 0.16);
+  --shadow-lg: 0 28px 80px rgba(12, 40, 32, 0.24);
+
+  /* Typography and layout */
+  --font: "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --page: 1120px;
+  --measure: 44rem;
+  --form: 30rem;
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --header: 68px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}

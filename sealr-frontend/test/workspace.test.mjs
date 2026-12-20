@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { render } from "../templates/layout.mjs";
 import { createServer, requestRoute } from "../server.mjs";
-import { filterSecretEntries } from "../assets/js/secret-list.mjs";
+import { filterSecretEntries } from "../src/features/projects/secrets/secret-list.js";
 
 test("secret key search filters case-insensitively and sorts keys", () => {
   assert.deepEqual(filterSecretEntries({ zToken: "z", API_TOKEN: "a", db_password: "p" }, " token "), [
@@ -64,18 +64,59 @@ test("TestProjectAdminCanRemoveOtherMembers", () => {
   assert.doesNotMatch(page, /data-secret-remove data-target="self-key"/);
 });
 
-test("super admin project page contains settings and the initial invitation only", () => {
+test("super admin project page contains settings, members, invitations, and archive", () => {
   const page = render({ View: "manageProject", User: { Name: "Alex", SuperAdmin: true },
-    ProjectName: "Alpha", ProjectSlug: "alpha", CSRF: "synthetic-csrf",
-    InitialInvitation: { Email: "owner@example.test", Link: "https://example.test/invite/synthetic" },
+    ProjectName: "Alpha", ProjectSlug: "alpha", CSRF: "synthetic-csrf", CanInvite: true,
+    Members: [{ UserID: "u1", Name: "Owner", Email: "owner@example.test", Role: "admin" }],
+    Invitations: [{ Email: "new@example.test", Role: "admin", Link: "https://example.test/invite/synthetic" }],
   });
-  assert.match(page, /action="\/projects\/alpha\/update"/);
-  assert.match(page, /data-copy="initial-admin-link"/);
+  assert.match(page, /action="\/projects\/alpha\/archive"/);
+  assert.match(page, /class="btn btn-danger"/);
+  assert.doesNotMatch(page, /action="\/projects\/alpha\/update"|>Update project</);
+  assert.match(page, />Active</);
+  assert.match(page, />Invited</);
   assert.match(page, /owner@example\.test/);
-  assert.doesNotMatch(page, /role="tab"|data-secrets|members-table|Archive project|Invite people/);
-  const home = render({ View: "home", User: { Name: "Alex", SuperAdmin: true }, CanCreateProject: true });
+  assert.match(page, /new@example\.test/);
+  assert.match(page, /data-copy="invite-manage-0"/);
+  assert.match(page, /id="manageInviteBtn"/);
+  assert.match(page, />Add member</);
+  assert.match(page, /id="manageInviteModal"/);
+  assert.match(page, /action="\/projects\/alpha\/invite"/);
+  assert.ok(page.indexOf("manageInviteBtn") < page.indexOf("members-table"));
+  assert.doesNotMatch(page, /role="tab"|data-secrets|initial-admin-link|Invite people/);
+  assert.doesNotMatch(page, /data-secret-role|data-secret-remove|Update role|Remove member|Add project admin|Update project/);
+
+  const home = render({ View: "home", User: { Name: "Alex", SuperAdmin: true }, CanCreateProject: true,
+    Projects: [{ Name: "Alpha", Slug: "alpha", Role: "", Status: "Active", MemberCount: 1 }] });
   assert.match(home, /All projects/);
-  assert.match(home, /name="admin_email" required/);
+  assert.match(home, /<th>Actions<\/th>/);
+  assert.match(home, /aria-controls="project-actions-0"/);
+  assert.match(home, /Archive project/);
+  assert.doesNotMatch(home, /name="admin_email"/);
+
+  const memberHome = render({ View: "home", User: { Name: "Alex", SuperAdmin: false }, CanCreateProject: false,
+    Projects: [{ Name: "Alpha", Slug: "alpha", Role: "editor", Status: "Active", MemberCount: 1 }] });
+  assert.doesNotMatch(memberHome, /<th>Actions<\/th>/);
+  assert.doesNotMatch(memberHome, /Archive project/);
+});
+
+test("super admin members header places Add member at the right and keeps the list read-only", () => {
+  const page = render({ View: "manageProject", User: { Name: "Alex", SuperAdmin: true },
+    ProjectName: "Alpha", ProjectSlug: "alpha", CSRF: "synthetic-csrf", CanInvite: true,
+    Members: [{ UserID: "u1", Name: "Owner", Email: "owner@example.test", Role: "admin" }],
+    Invitations: [{ Email: "new@example.test", Role: "admin", Link: "https://example.test/invite/synthetic" }],
+  });
+  assert.match(page, /<div class="section-title members-header">/);
+  assert.match(page, /id="manageInviteBtn"/);
+  assert.ok(page.indexOf("manageInviteBtn") < page.indexOf('<table class="projects-table members-table">'));
+  assert.doesNotMatch(page, /data-secret-role|data-secret-remove|Update role|Remove member|Add project admin|Update project/);
+  assert.match(page, /<div id="manageInviteModal" class="modal" hidden>/);
+
+  const layout = readFileSync(new URL("../src/styles/03-layout.css", import.meta.url), "utf8");
+  assert.match(layout, /\.section-title\s*\{[^}]*display:\s*flex[^}]*justify-content:\s*space-between/s);
+  const components = readFileSync(new URL("../src/styles/04-components.css", import.meta.url), "utf8");
+  assert.match(components, /\.members-header\s*\{[^}]*align-items:\s*center/s);
+  assert.match(components, /\.members-header\s*>\s*\.btn\s*\{[^}]*flex-shrink:\s*0/s);
 });
 
 test("TestProjectShowsSecretTableFiltersAndDialogActions", () => {
@@ -132,7 +173,7 @@ test("restricted secrets render an access request or a pending status in the tab
 });
 
 test("hidden panels stay hidden when component CSS sets display", () => {
-  const css = readFileSync(new URL("../assets/css/02-base.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles/02-base.css", import.meta.url), "utf8");
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
 });
 

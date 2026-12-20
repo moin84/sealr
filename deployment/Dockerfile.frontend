@@ -2,7 +2,7 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 WORKDIR /workspace
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY assets assets
+COPY src src
 COPY templates templates
 COPY server.mjs ./
 RUN npm run build
@@ -14,7 +14,7 @@ RUN npm test
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runtime
 WORKDIR /app
 COPY --from=build /workspace/build build
-COPY --from=build /workspace/assets/css assets/css
+COPY --from=build /workspace/src/styles src/styles
 COPY --from=build /workspace/templates templates
 COPY --from=build /workspace/server.mjs ./
 USER node

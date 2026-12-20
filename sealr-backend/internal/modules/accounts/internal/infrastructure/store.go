@@ -120,6 +120,22 @@ func (s Store) UpdatePassword(ctx context.Context, id, hash string) error {
 	return nil
 }
 
+func (s Store) UpdateCredential(ctx context.Context, id string, opaqueRecord, encryptedIdentity []byte) error {
+	result, err := s.tx.ExecContext(ctx, `UPDATE web_users SET opaque_record=$2, encrypted_identity=$3 WHERE id=$1`,
+		id, nullBytes(opaqueRecord), nullBytes(encryptedIdentity))
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
+		return web.ErrNotFound
+	}
+	return nil
+}
+
 func (s Store) CreateSession(ctx context.Context, tokenHash []byte, userID, csrf string, expires, now time.Time) error {
 	if _, err := s.tx.ExecContext(ctx, "DELETE FROM web_sessions WHERE expires_at < $1", now); err != nil {
 		return err

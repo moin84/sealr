@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupProjectTabs } from "../assets/js/project-tabs.mjs";
+import { setupProjectTabs } from "../src/features/projects/tabs.js";
 
 function fixture() {
   const panels = new Map(["secrets", "members"].map(id => [id, { hidden: false }]));

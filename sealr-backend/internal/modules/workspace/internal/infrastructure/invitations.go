@@ -45,23 +45,23 @@ func (s Store) CreateInvitation(ctx context.Context, slug, invitedBy, email, rol
 	return s.insertInvitation(ctx, id, invitedBy, email, role, false)
 }
 
-func (s Store) createInitialAdminInvitation(ctx context.Context, projectID, createdBy, email string) (web.Invitation, error) {
-	return s.insertInvitation(ctx, projectID, createdBy, email, web.ProjectAdmin, true)
-}
-
-func (s Store) PendingInitialAdmin(ctx context.Context, slug string) (*web.Invitation, error) {
-	var invitation web.Invitation
-	err := s.tx.QueryRowContext(ctx, `SELECT i.email,i.code FROM web_invitations i
-  JOIN web_projects p ON p.id=i.project_id
-  WHERE p.slug=$1 AND p.archived_at IS NULL AND i.initial_admin AND i.accepted_at IS NULL`, slug).
-		Scan(&invitation.Email, &invitation.Code)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+func (s Store) CreateInvitationForSuperAdmin(ctx context.Context, slug, invitedBy, email, role string) (web.Invitation, error) {
+	if !web.ProjectRole(role) {
+		return web.Invitation{}, web.ErrInvalid
 	}
+	id, err := s.projectID(ctx, slug)
 	if err != nil {
-		return nil, err
+		return web.Invitation{}, err
 	}
-	return &invitation, nil
+	var pending bool
+	if err := s.tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM web_invitations
+  WHERE project_id=$1 AND email=$2 AND accepted_at IS NULL)`, id, email).Scan(&pending); err != nil {
+		return web.Invitation{}, err
+	}
+	if pending {
+		return web.Invitation{}, web.ErrConflict
+	}
+	return s.insertInvitation(ctx, id, invitedBy, email, role, false)
 }
 
 func (s Store) insertInvitation(ctx context.Context, id, invitedBy, email, role string, initial bool) (web.Invitation, error) {

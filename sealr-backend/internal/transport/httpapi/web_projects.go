@@ -48,7 +48,7 @@ func (h *webHandler) createProject(w http.ResponseWriter, r *http.Request) {
 		h.renderHome(w, r, http.StatusForbidden, auth, "Only super admins can create projects.", "")
 		return
 	}
-	project, _, err := h.app.CreateProject(r.Context(), auth.User.ID, form.Get("name"), form.Get("admin_email"))
+	project, err := h.app.CreateProject(r.Context(), auth.User.ID, form.Get("name"))
 	if err == nil {
 		http.Redirect(w, r, "/projects/"+url.PathEscape(project.Slug), http.StatusSeeOther)
 		return
@@ -56,47 +56,51 @@ func (h *webHandler) createProject(w http.ResponseWriter, r *http.Request) {
 	status, message := http.StatusServiceUnavailable, "Try again shortly."
 	switch {
 	case errors.Is(err, web.ErrInvalid):
-		status, message = http.StatusBadRequest, "Enter a project name between 1 and 80 characters and a different email for the project admin."
+		status, message = http.StatusBadRequest, "Enter a project name between 1 and 80 characters."
 	case errors.Is(err, web.ErrConflict):
 		status, message = http.StatusConflict, "Could not allocate a project slug. Try another name."
 	}
 	h.renderHome(w, r, status, auth, message, "")
 }
 
-func (h *webHandler) renderManagedProject(w http.ResponseWriter, r *http.Request, status int, auth web.Auth, project web.ProjectSummary, errMsg string) {
+func (h *webHandler) renderAdminProject(w http.ResponseWriter, r *http.Request, status int, auth web.Auth, project web.Project, errMsg string) {
 	csrf, err := csrfFor(w, r)
 	if err != nil {
 		h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
 		return
 	}
-	pending, err := h.app.InitialAdminInvitation(r.Context(), auth.User.ID, project.Slug)
-	if err != nil {
-		h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
-		return
+	members := make([]pageMember, 0, len(project.Members))
+	for _, member := range project.Members {
+		members = append(members, pageMember{
+			UserID: member.UserID, Name: member.Name, Email: member.Email, Role: member.Role,
+			IdentityID: member.IdentityID,
+		})
 	}
-	var invitation *pageInvitation
-	if pending != nil {
-		invitation = &pageInvitation{Email: pending.Email, Link: publicBase(r) + "/invite/" + url.PathEscape(pending.Code)}
+	invitations := make([]pageInvitation, 0, len(project.Invitations))
+	base := publicBase(r)
+	for _, invitation := range project.Invitations {
+		invitations = append(invitations, pageInvitation{
+			Email: invitation.Email, Role: invitation.Role,
+			Link: base + "/invite/" + url.PathEscape(invitation.Code),
+		})
 	}
-
 	writePage(w, status, pageData{View: "manageProject", CSRF: csrf, User: pageAccount(auth.User),
-		ProjectName: project.Name, ProjectSlug: project.Slug, InitialInvitation: invitation, Error: errMsg})
+		ProjectName: project.Name, ProjectSlug: project.Slug, Members: members, Invitations: invitations,
+		CanInvite: true, Error: errMsg})
 }
 
 func (h *webHandler) renderProject(w http.ResponseWriter, r *http.Request, status int, auth web.Auth, slug, errMsg string) {
 	if auth.User.Role == web.RoleSuperAdmin {
-		projects, err := h.app.Projects(r.Context(), auth.User.ID)
+		project, err := h.app.AdminProject(r.Context(), auth.User.ID, slug)
+		if errors.Is(err, web.ErrNotFound) || errors.Is(err, web.ErrForbidden) {
+			h.errorPage(w, http.StatusNotFound, "Project not found", "This project is unavailable.")
+			return
+		}
 		if err != nil {
 			h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
 			return
 		}
-		for _, project := range projects {
-			if project.Slug == slug {
-				h.renderManagedProject(w, r, status, auth, project, errMsg)
-				return
-			}
-		}
-		h.errorPage(w, http.StatusNotFound, "Project not found", "This project is unavailable.")
+		h.renderAdminProject(w, r, status, auth, project, errMsg)
 		return
 	}
 	project, err := h.app.Project(r.Context(), auth.User.ID, slug)
@@ -162,12 +166,11 @@ func (h *webHandler) renderProject(w http.ResponseWriter, r *http.Request, statu
 		Error:            errMsg})
 }
 
-func (h *webHandler) updateProject(w http.ResponseWriter, r *http.Request) {
+func (h *webHandler) archiveProject(w http.ResponseWriter, r *http.Request) {
 	if !h.ready(w) {
 		return
 	}
-	form, ok := h.postForm(w, r)
-	if !ok {
+	if _, ok := h.postForm(w, r); !ok {
 		return
 	}
 	auth, err := h.auth(r)
@@ -180,19 +183,18 @@ func (h *webHandler) updateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	slug := r.PathValue("slug")
-	err = h.app.UpdateProject(r.Context(), auth.User.ID, slug, form.Get("name"))
-	switch {
-	case err == nil:
-		http.Redirect(w, r, "/projects/"+url.PathEscape(slug), http.StatusSeeOther)
-	case errors.Is(err, web.ErrInvalid):
-		h.renderProject(w, r, http.StatusBadRequest, auth, slug, "Enter a project name between 1 and 80 characters.")
-	case errors.Is(err, web.ErrForbidden):
-		h.errorPage(w, http.StatusForbidden, "Not allowed", "Only the super admin can update projects.")
-	case errors.Is(err, web.ErrNotFound):
-		h.errorPage(w, http.StatusNotFound, "Project not found", "This project is unavailable.")
-	default:
-		h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
+	if err := h.app.ArchiveProject(r.Context(), auth.User.ID, slug); err != nil {
+		switch {
+		case errors.Is(err, web.ErrForbidden):
+			h.errorPage(w, http.StatusForbidden, "Not allowed", "Only the super admin can archive projects.")
+		case errors.Is(err, web.ErrNotFound):
+			h.errorPage(w, http.StatusNotFound, "Project not found", "This project is unavailable.")
+		default:
+			h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
+		}
+		return
 	}
+	http.Redirect(w, r, "/?notice=project-archived", http.StatusSeeOther)
 }
 
 func (h *webHandler) projectPage(w http.ResponseWriter, r *http.Request) {

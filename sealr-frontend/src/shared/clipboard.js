@@ -1,3 +1,4 @@
+export function initClipboard() {
 document.addEventListener("click", async function (event) {
   var button = event.target.closest("[data-copy]");
   if (!button) return;
@@ -18,3 +19,5 @@ document.addEventListener("click", async function (event) {
     field.select();
   }
 });
+
+}

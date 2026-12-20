@@ -45,6 +45,7 @@ ${data.User ? html`
 <div class="user-panel">
 <div><strong>${data.User.Name}</strong><br><span class="identity">${data.User.Email}</span>${data.User.SuperAdmin ? html`<br><span class="badge">Super admin</span>` : ""}</div>
 <ul class="menu-list">
+<li><a href="/account/password">Update password</a></li>
 <li><form method="post" action="/logout">${csrf(data)}<button class="btn btn-block" type="submit">Log out</button></form></li>
 </ul>
 </div>

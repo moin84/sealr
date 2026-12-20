@@ -22,12 +22,12 @@ type WebApplication interface {
 	Session(context.Context, string) (web.Auth, error)
 	Logout(context.Context, string) error
 	Projects(context.Context, string) ([]web.ProjectSummary, error)
-	CreateProject(context.Context, string, string, string) (web.ProjectSummary, web.Invitation, error)
+	CreateProject(context.Context, string, string) (web.ProjectSummary, error)
 	Project(context.Context, string, string) (web.Project, error)
-	InitialAdminInvitation(context.Context, string, string) (*web.Invitation, error)
+	AdminProject(context.Context, string, string) (web.Project, error)
+	ArchiveProject(context.Context, string, string) error
 	RequestSecretAccess(context.Context, string, string) error
 	Invite(context.Context, string, string, string, string) (web.Invitation, error)
-	UpdateProject(context.Context, string, string, string) error
 	Invitation(context.Context, string) (web.InviteInfo, error)
 	AcceptInvite(context.Context, string, string) error
 }
@@ -37,6 +37,8 @@ type OpaqueWebApplication interface {
 	OpaqueRegistrationFinish(context.Context, web.OpaqueRegistrationFinish) (web.OpaqueRegistrationResult, web.Auth, error)
 	OpaqueLoginStart(context.Context, web.OpaqueLoginStart) (web.OpaqueLoginChallenge, error)
 	OpaqueLoginFinish(context.Context, web.OpaqueLoginFinish) (web.OpaqueLoginResult, web.Auth, error)
+	PasswordChangeStart(context.Context, string, web.PasswordChangeStart) (web.PasswordChangeChallenge, error)
+	PasswordChangeFinish(context.Context, string, string, web.PasswordChangeFinish) error
 }
 
 type BrowserSecretsApplication interface {
@@ -65,7 +67,10 @@ func registerWeb(mux *http.ServeMux, s Application) {
 	mux.HandleFunc("GET /projects/{slug}", h.projectPage)
 	mux.HandleFunc("POST /projects/{slug}/secret-access-request", h.requestSecretAccess)
 	mux.HandleFunc("POST /projects/{slug}/invite", h.invite)
-	mux.HandleFunc("POST /projects/{slug}/update", h.updateProject)
+	mux.HandleFunc("POST /projects/{slug}/archive", h.archiveProject)
+	mux.HandleFunc("GET /account/password", h.passwordPage)
+	mux.HandleFunc("POST /api/account/password/start", h.passwordStart)
+	mux.HandleFunc("POST /api/account/password/finish", h.passwordFinish)
 	mux.HandleFunc("GET /invite/{code}", h.invitePage)
 	mux.HandleFunc("POST /invite/{code}", h.acceptInvite)
 }

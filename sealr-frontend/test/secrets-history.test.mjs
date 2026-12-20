@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeHistoryEvent } from "../assets/js/secrets-history.mjs";
+import { describeHistoryEvent } from "../src/features/projects/secrets/secret-history.js";
 
 test("history labels every signed event with its target and role", () => {
   const names = new Map([["member-id", "Mina"]]);

@@ -1,6 +1,6 @@
 x-app: &app
-  image: sealr-backend:dev
-  pull_policy: never
+  image: ${SEALR_BACKEND_IMAGE:-ghcr.io/moin84/sealr-backend:${SEALR_IMAGE_TAG:-latest}}
+  pull_policy: always
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
@@ -35,9 +35,6 @@ services:
     networks: [storage]
   api:
     <<: *app
-    build:
-      context: ../sealr-backend
-      dockerfile: ../deployment/Dockerfile.backend
     environment:
       SEALR_DSN_FILE: /run/secrets/dsn
       SEALR_AUDIT_RETENTION: ${SEALR_AUDIT_RETENTION:-0}
@@ -51,11 +48,8 @@ services:
         condition: service_completed_successfully
     networks: [storage, proxy]
   frontend:
-    image: sealr-frontend:dev
-    pull_policy: never
-    build:
-      context: ../sealr-frontend
-      dockerfile: ../deployment/Dockerfile.frontend
+    image: ${SEALR_FRONTEND_IMAGE:-ghcr.io/moin84/sealr-frontend:${SEALR_IMAGE_TAG:-latest}}
+    pull_policy: always
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

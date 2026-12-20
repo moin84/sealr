@@ -88,32 +88,8 @@ func (a application) Projects(ctx context.Context, userID string) ([]web.Project
 	return projects, err
 }
 
-func (a application) CreateProject(ctx context.Context, userID, name, adminEmail string) (web.ProjectSummary, web.Invitation, error) {
-	email, err := accounts.NormalizeEmail(adminEmail)
-	if err != nil {
-		return web.ProjectSummary{}, web.Invitation{}, web.ErrInvalid
-	}
+func (a application) CreateProject(ctx context.Context, userID, name string) (web.ProjectSummary, error) {
 	var summary web.ProjectSummary
-	var invitation web.Invitation
-	err = database.Within(ctx, a.db, func(tx *sql.Tx) error {
-		actor, err := accounts.In(tx).FindByID(ctx, userID)
-		if err != nil {
-			return err
-		}
-		if actor.Role != web.RoleSuperAdmin {
-			return web.ErrForbidden
-		}
-		if email == actor.Email {
-			return web.ErrInvalid
-		}
-		summary, invitation, err = workspace.In(tx).CreateProjectWithAdmin(ctx, name, userID, email)
-		return err
-	})
-	return summary, invitation, err
-}
-
-func (a application) InitialAdminInvitation(ctx context.Context, userID, slug string) (*web.Invitation, error) {
-	var invitation *web.Invitation
 	err := database.Within(ctx, a.db, func(tx *sql.Tx) error {
 		actor, err := accounts.In(tx).FindByID(ctx, userID)
 		if err != nil {
@@ -122,10 +98,71 @@ func (a application) InitialAdminInvitation(ctx context.Context, userID, slug st
 		if actor.Role != web.RoleSuperAdmin {
 			return web.ErrForbidden
 		}
-		invitation, err = workspace.In(tx).PendingInitialAdmin(ctx, slug)
+		summary, err = workspace.In(tx).CreateProject(ctx, name, userID)
 		return err
 	})
-	return invitation, err
+	return summary, err
+}
+
+func (a application) AdminProject(ctx context.Context, userID, slug string) (web.Project, error) {
+	var project web.Project
+	err := database.Within(ctx, a.db, func(tx *sql.Tx) error {
+		actor, err := accounts.In(tx).FindByID(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if actor.Role != web.RoleSuperAdmin {
+			return web.ErrForbidden
+		}
+		project, err = workspace.In(tx).GetProjectForAdmin(ctx, slug)
+		if err != nil {
+			return err
+		}
+		ids := make([]string, 0, len(project.Members)+len(project.SecretAccessRequests))
+		for _, member := range project.Members {
+			ids = append(ids, member.UserID)
+		}
+		for _, request := range project.SecretAccessRequests {
+			ids = append(ids, request.UserID)
+		}
+		people, err := accounts.In(tx).ListByIDs(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for i := range project.Members {
+			person, ok := people[project.Members[i].UserID]
+			if !ok {
+				continue
+			}
+			project.Members[i].Name = person.Name
+			project.Members[i].Email = person.Email
+			project.Members[i].IdentityID = person.IdentityID
+		}
+		for i := range project.SecretAccessRequests {
+			person, ok := people[project.SecretAccessRequests[i].UserID]
+			if !ok {
+				continue
+			}
+			project.SecretAccessRequests[i].Name = person.Name
+			project.SecretAccessRequests[i].Email = person.Email
+			project.SecretAccessRequests[i].IdentityID = person.IdentityID
+		}
+		return nil
+	})
+	return project, err
+}
+
+func (a application) ArchiveProject(ctx context.Context, userID, slug string) error {
+	return database.Within(ctx, a.db, func(tx *sql.Tx) error {
+		actor, err := accounts.In(tx).FindByID(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if actor.Role != web.RoleSuperAdmin {
+			return web.ErrForbidden
+		}
+		return workspace.In(tx).ArchiveProject(ctx, slug)
+	})
 }
 
 func (a application) Project(ctx context.Context, userID, slug string) (web.Project, error) {
@@ -245,19 +282,18 @@ func (a application) Invite(ctx context.Context, userID, slug, email, role strin
 		if err != nil {
 			return err
 		}
-		if actor.Role == web.RoleSuperAdmin {
-			return web.ErrForbidden
-		}
 		ws := workspace.In(tx)
-		callerRole, err := ws.RoleBySlug(ctx, slug, userID)
-		if errors.Is(err, web.ErrNotFound) {
-			return web.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if callerRole != web.ProjectAdmin {
-			return web.ErrForbidden
+		if actor.Role != web.RoleSuperAdmin {
+			callerRole, err := ws.RoleBySlug(ctx, slug, userID)
+			if errors.Is(err, web.ErrNotFound) {
+				return web.ErrNotFound
+			}
+			if err != nil {
+				return err
+			}
+			if callerRole != web.ProjectAdmin {
+				return web.ErrForbidden
+			}
 		}
 		if existing, err := accounts.In(tx).FindByEmail(ctx, email); err == nil {
 			if _, memberErr := ws.RoleBySlug(ctx, slug, existing.ID); memberErr == nil {
@@ -268,23 +304,14 @@ func (a application) Invite(ctx context.Context, userID, slug, email, role strin
 		} else if !errors.Is(err, web.ErrNotFound) {
 			return err
 		}
-		invitation, err = ws.CreateInvitation(ctx, slug, userID, email, role)
+		if actor.Role == web.RoleSuperAdmin {
+			invitation, err = ws.CreateInvitationForSuperAdmin(ctx, slug, userID, email, role)
+		} else {
+			invitation, err = ws.CreateInvitation(ctx, slug, userID, email, role)
+		}
 		return err
 	})
 	return invitation, err
-}
-
-func (a application) UpdateProject(ctx context.Context, actorID, slug, name string) error {
-	return database.Within(ctx, a.db, func(tx *sql.Tx) error {
-		actor, err := accounts.In(tx).FindByID(ctx, actorID)
-		if err != nil {
-			return err
-		}
-		if actor.Role != web.RoleSuperAdmin {
-			return web.ErrForbidden
-		}
-		return workspace.In(tx).UpdateProjectName(ctx, slug, name)
-	})
 }
 
 func (a application) Invitation(ctx context.Context, code string) (web.InviteInfo, error) {

@@ -2,7 +2,7 @@ import { webcrypto } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import {
   createAccountIdentity, encodeBase64, encryptIdentityBundle, encryptSnapshot, signBytes, signedV2Request, wrapProjectKey
-} from "../assets/js/secrets-crypto.mjs";
+} from "../src/shared/crypto.js";
 
 globalThis.crypto ??= webcrypto;
 const output = process.argv[2];

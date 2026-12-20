@@ -1,0 +1,23 @@
+# Local build override for the production stack. Use this when building from
+# source instead of pulling published images:
+#   docker compose -f deployment/compose.prod.yaml -f deployment/compose.prod.build.yaml build
+#   docker compose -f deployment/compose.prod.yaml -f deployment/compose.prod.build.yaml up -d
+services:
+  api:
+    image: sealr-backend:dev
+    build:
+      context: ../sealr-backend
+      dockerfile: ../deployment/Dockerfile.backend
+    pull_policy: never
+  frontend:
+    image: sealr-frontend:dev
+    build:
+      context: ../sealr-frontend
+      dockerfile: ../deployment/Dockerfile.frontend
+    pull_policy: never
+  migrate:
+    image: sealr-backend:dev
+    build:
+      context: ../sealr-backend
+      dockerfile: ../deployment/Dockerfile.backend
+    pull_policy: never

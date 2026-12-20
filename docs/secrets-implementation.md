@@ -12,7 +12,7 @@ The full Compose browser/CLI test was not run because the named Compose workflow
 - `sealr-backend/protocol/projects` defines v2 signed events, AES-256-GCM environment snapshots, age-wrapped project keys, and membership transitions.
 - `sealr-backend/internal/modules/authentication` owns OPAQUE server setup and one-use login exchanges. `sealr-backend/app/opaque.go` connects signup/login to account, invitation, principal, and session persistence.
 - `sealr-backend/internal/transport/httpapi` exposes OPAQUE and session-bound secrets APIs. The browser secrets endpoint checks that the logged-in account's public identity matches the signing identity and that the account currently belongs to the project.
-- `sealr-frontend/assets/js/secrets-crypto.mjs` and `secrets-ui.js` create/unlock browser identities, sign requests, wrap keys, encrypt/decrypt snapshots, display event history, and append restores.
+- `sealr-frontend/src/shared/crypto.js` and `src/features/projects/secrets/secrets-ui.js` create/unlock browser identities, sign requests, wrap keys, encrypt/decrypt snapshots, display event history, and append restores.
 - `sealr-cli/internal/identity` imports the portable bundle. `sealr-cli/login.go` performs OPAQUE login and stores that identity in the local encrypted CLI vault. CLI project commands use the v2 history and snapshot format.
 
 ## Usage

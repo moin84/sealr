@@ -12,14 +12,15 @@ import (
 type LockedInvitation = infrastructure.LockedInvitation
 
 type Store interface {
-	CreateProjectWithAdmin(context.Context, string, string, string) (web.ProjectSummary, web.Invitation, error)
-	PendingInitialAdmin(context.Context, string) (*web.Invitation, error)
+	CreateProject(context.Context, string, string) (web.ProjectSummary, error)
+	ArchiveProject(context.Context, string) error
+	GetProjectForAdmin(context.Context, string) (web.Project, error)
+	CreateInvitationForSuperAdmin(context.Context, string, string, string, string) (web.Invitation, error)
 	GetProject(context.Context, string, string) (web.Project, error)
 	RoleBySlug(context.Context, string, string) (string, error)
 	RequestSecretAccess(context.Context, string, string) error
 	ResolveSecretAccessRequest(context.Context, string, string) error
 	CreateInvitation(context.Context, string, string, string, string) (web.Invitation, error)
-	UpdateProjectName(context.Context, string, string) error
 	LockInvitation(context.Context, string) (LockedInvitation, error)
 	AcceptInvitation(context.Context, LockedInvitation, string) error
 	UpdateMemberRole(context.Context, string, string, string) error

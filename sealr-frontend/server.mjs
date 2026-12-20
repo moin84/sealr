@@ -8,7 +8,7 @@ function bundle(extension, type) {
   if (extension === "js") {
     return { body: readFileSync(new URL("./build/app.js", import.meta.url), "utf8"), type };
   }
-  const dir = new URL(`./assets/${extension}/`, import.meta.url);
+  const dir = new URL("./src/styles/", import.meta.url);
   const body = readdirSync(dir).filter(name => name.endsWith("." + extension))
     .sort().map(name => readFileSync(new URL(name, dir), "utf8")).join("\n");
   return { body, type };

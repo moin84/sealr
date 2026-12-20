@@ -1,0 +1,21 @@
+import { initClipboard } from "./shared/clipboard.js";
+import { initActionMenus } from "./shared/action-menus.js";
+import { initFormConfirms } from "./shared/forms.js";
+import { initOpaqueAuth } from "./features/auth/opaque-auth.js";
+import { initPasswordChange } from "./features/account/password.js";
+import { initProjectList } from "./features/projects/list.js";
+import { initProjectMembers } from "./features/projects/members.js";
+import { initProjectManage } from "./features/projects/manage.js";
+import { setupProjectTabs } from "./features/projects/tabs.js";
+import { initSecrets } from "./features/projects/secrets/secrets-ui.js";
+
+initClipboard();
+initActionMenus();
+initFormConfirms();
+initOpaqueAuth();
+initPasswordChange();
+initProjectList();
+initProjectMembers();
+initProjectManage();
+setupProjectTabs(document, location.hash);
+initSecrets();

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild assets/js/main.js --bundle --minify --legal-comments=none --target=es2022 --outfile=build/app.js",
+    "build": "esbuild src/main.js --bundle --minify --legal-comments=none --target=es2022 --outfile=build/app.js",
     "test": "node --test"
   },
   "dependencies": {

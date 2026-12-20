@@ -74,13 +74,20 @@ Update this record when running checks. Unit and isolated PostgreSQL coverage do
 
 | Command | Result |
 | --- | --- |
-| `make test` | Passed after browser tabs, history previews, signed member transitions, and CLI OPAQUE/v2 support. Includes vet, Go unit/race tests, frontend tests, and browser/Go crypto and OPAQUE interoperability. |
+| `make test` | Passed after browser tabs, history previews, signed member transitions, and CLI OPAQUE/v2 support. Includes vet, Go unit/race tests, frontend tests, publish/installer script tests, and browser/Go crypto and OPAQUE interoperability. |
 | `tests/opaque-postgres.sh` | Passed against isolated disposable PostgreSQL, including reset migration, OPAQUE account flow, encrypted writes/plaintext exclusion, role synchronization, key rotation, and atomic member removal. |
 | `gofmt -l sealr-backend sealr-cli tests` | Passed as part of `make test`. |
 | `make build` | Passed; backend, frontend, and CLI images built successfully. |
 | `make integration` | Blocked by automatic approval review because its named Compose workflow force-recreates services and the development script deletes database rows. The browser secrets smoke script is present but has not run against Compose. |
 | `make test-crypto-interop` | Passed for the current browser crypto helper and Go protocol primitives. |
 | `make test-opaque-interop` | Passed browser/Go OPAQUE registration and login exchange using synthetic values. |
+| `sh deployment/publish_test.sh` | Passed with a fake buildx: registry/version validation, dev-version refusal, three image builds, optional latest/attestations/platform flags, and install instructions. |
+| `sh sealr-cli/install_test.sh` | Passed with a fake docker: URL validation, pull failure handling, launcher/runtime generation, env overrides, dev container networking, reinstall, and help. |
+| Frontend `npm run build && npm test` (Node 24) | Passed: 18/18 tests, including escaping, CSP/external-asset assertions, tab behavior, crypto round-trips, and the manage-page layout/read-only assertions. |
+| Backend `go test ./...` | Passed (vet, unit, and build checks). The PostgreSQL-backed `TestPostgres` cases for name-only project creation, super-admin invites/admin roster, archive isolation, and OPAQUE password rotation are added but were not executed here because no isolated PostgreSQL/Docker engine is available. |
+| Frontend workspace tests | Updated and extended: name-only create form, super-admin project actions/archive, manage-page members/pending invitations/add-project-admin, and the absence of those controls for regular members. 18/18 pass, including the members-header layout test. |
+| Docker/Compose integration (`make integration`, `tests/e2e.sh`) | Not run in this environment because no Docker daemon was available. The suite remains the check for the full browser-to-CLI Compose flow. |
+| Browser layout/smoke check (temporary Playwright Chromium harness) | Passed at 1440px and 390px: Add member sits right of the Members heading on the same row, the table/cards follow, there is no horizontal overflow, no member update/remove controls exist, the add-member dialog opens/closes and fits the viewport, and login/password/manage initialize without console or page errors. This harness is verification-only; the committed layout assertions live in `sealr-frontend/test/workspace.test.mjs`. |
 
 No release tag, signed artifact, or external security audit exists. The v2 crypto tests verify isolated primitives only; see [secrets implementation status](secrets-implementation.md).
 

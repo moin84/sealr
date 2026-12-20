@@ -3,8 +3,8 @@
 set -eu
 export SEALR_BIND=127.0.0.1:18443 DOMAIN=localhost SEALR_MASTER_KEY=synthetic-master-key
 cd "$(dirname "$0")/.."
-dc() { docker compose -p sealrcheck -f deployment/compose.prod.yaml "$@"; }
-dc build api frontend
+dc() { docker compose -p sealrcheck -f deployment/compose.prod.yaml -f deployment/compose.prod.build.yaml "$@"; }
+dc build api frontend migrate
 export SEALR_OPAQUE_SERVER_SETUP="$(docker run --rm sealr-backend:dev opaque-setup)"
 dc up -d --force-recreate
 dc run --rm --no-deps migrate migrate

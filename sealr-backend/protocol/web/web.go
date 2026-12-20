@@ -115,6 +115,24 @@ type OpaqueLoginResult struct {
 
 type OpaqueRegistrationResult struct{ User User }
 
+type PasswordChangeStart struct {
+	CurrentLoginRequest    []byte
+	NewRegistrationRequest []byte
+}
+
+type PasswordChangeChallenge struct {
+	LoginToken           string
+	LoginResponse        []byte
+	RegistrationResponse []byte
+}
+
+type PasswordChangeFinish struct {
+	LoginToken         string
+	LoginFinishRequest []byte
+	RegistrationRecord []byte
+	EncryptedIdentity  []byte
+}
+
 func ProjectRole(role string) bool {
 	return role == ProjectAdmin || role == ProjectEditor || role == ProjectViewer
 }

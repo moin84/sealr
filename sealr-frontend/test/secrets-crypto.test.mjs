@@ -5,7 +5,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import {
   createAccountIdentity, decryptIdentityBundle, decryptSnapshot, encryptIdentityBundle,
   encryptSnapshot, signBytes, signedV2Request, unwrapProjectKey, wrapProjectKey
-} from "../assets/js/secrets-crypto.mjs";
+} from "../src/shared/crypto.js";
 
 globalThis.crypto ??= webcrypto;
 

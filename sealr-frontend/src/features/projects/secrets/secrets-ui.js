@@ -2,10 +2,11 @@ import {
   decodeBase64, decryptIdentityBundle, decryptSnapshot,
   encodeBase64, encryptSnapshot, eventID, signedV2Request, unwrapProjectKey,
   wrapProjectKey, utf8Decoder, utf8Encoder,
-} from "./secrets-crypto.mjs";
-import { describeHistoryEvent } from "./secrets-history.mjs";
-import { filterSecretEntries } from "./secret-list.mjs";
+} from "../../../shared/crypto.js";
+import { describeHistoryEvent } from "./secret-history.js";
+import { filterSecretEntries } from "./secret-list.js";
 
+export function initSecrets() {
 const root = document.querySelector("[data-secrets]");
 if (root) {
   const project = root.dataset.project;
@@ -464,4 +465,6 @@ if (root) {
   }
 
   initialize().catch(showError);
+}
+
 }

@@ -3,7 +3,7 @@ import * as opaque from "@serenity-kit/opaque";
 import {
   createAccountIdentity, decodeBase64, encodeBase64, encryptIdentityBundle, decryptIdentityBundle,
   encryptSnapshot, decryptSnapshot, eventID, signedV2Request, wrapProjectKey, utf8Decoder, utf8Encoder
-} from "../assets/js/secrets-crypto.mjs";
+} from "../src/shared/crypto.js";
 
 await opaque.ready;
 const [origin, emailArg, masterKey, accountName] = process.argv.slice(2);
@@ -102,22 +102,28 @@ assert.equal(unlocked.id, identity.id);
 assert.ok(cookies.has("sealr_session"), "successful login creates an authenticated session cookie");
 assert.ok(requestBodies.every(body => !body.includes(password)), "raw password never enters an HTTP request body");
 const editorEmail = `editor-${email}`;
+const project = "browser-secrets-smoke";
 const createProject = await fetch(new URL("/projects", origin), {
   method: "POST", redirect: "manual", headers: { Cookie: cookieHeader(), "Content-Type": "application/x-www-form-urlencoded" },
-  body: new URLSearchParams({ csrf_token: csrf, name: "Browser secrets smoke", admin_email: editorEmail }),
+  body: new URLSearchParams({ csrf_token: csrf, name: "Browser secrets smoke" }),
 });
-assert.equal(createProject.status, 303, "super admin creates a project with an initial admin email");
+assert.equal(createProject.status, 303, "super admin creates a project by name");
 const path = createProject.headers.get("location");
-assert.equal(path, "/projects/browser-secrets-smoke");
-const projectPage = await get(path);
-const projectHTML = await projectPage.text();
-assert.match(projectHTML, /Update project/);
-assert.doesNotMatch(projectHTML, /data-secrets|members-table|Archive project/);
-const inviteCode = projectHTML.match(/\/invite\/([A-Za-z0-9_-]+)"/)?.[1];
-assert.ok(inviteCode, "project settings include the initial admin invitation");
+assert.equal(path, `/projects/${project}`);
+const manageHTML = (await get(path)).text();
+assert.match(manageHTML, /members-table/);
+assert.match(manageHTML, /Archive project/);
+assert.doesNotMatch(manageHTML, /Update project/);
+assert.doesNotMatch(manageHTML, /\/projects\/browser-secrets-smoke\/update/);
+const inviteResponse = await fetch(new URL(`/projects/${project}/invite`, origin), {
+  method: "POST", redirect: "manual", headers: { Cookie: cookieHeader(), "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams({ csrf_token: csrf, email: editorEmail, role: "admin" }),
+});
+assert.equal(inviteResponse.status, 303, "super admin invites the project admin");
+const invitedHTML = (await get(path)).text();
+const inviteCode = invitedHTML.match(/\/invite\/([A-Za-z0-9_-]+)/)?.[1];
+assert.ok(inviteCode, "manage page shows the editor invitation link");
 assert.match(await (await get("/")).text(), /All projects/);
-
-const project = "browser-secrets-smoke";
 async function secretRequest(request, expectedStatus) {
   return post(`/api/projects/${project}/secrets`, { Request: request }, csrf, expectedStatus);
 }

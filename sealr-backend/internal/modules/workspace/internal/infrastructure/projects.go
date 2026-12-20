@@ -39,16 +39,8 @@ func ListProjects(ctx context.Context, tx *sql.Tx, userID string, all bool) ([]w
 	return projects, rows.Err()
 }
 
-func (s Store) CreateProjectWithAdmin(ctx context.Context, name, actorID, email string) (web.ProjectSummary, web.Invitation, error) {
-	project, err := s.createProject(ctx, name, actorID)
-	if err != nil {
-		return web.ProjectSummary{}, web.Invitation{}, err
-	}
-	invitation, err := s.createInitialAdminInvitation(ctx, project.ID, actorID, email)
-	if err != nil {
-		return web.ProjectSummary{}, web.Invitation{}, err
-	}
-	return project, invitation, nil
+func (s Store) CreateProject(ctx context.Context, name, createdBy string) (web.ProjectSummary, error) {
+	return s.createProject(ctx, name, createdBy)
 }
 
 func (s Store) createProject(ctx context.Context, rawName, createdBy string) (web.ProjectSummary, error) {
@@ -95,6 +87,87 @@ func (s Store) projectID(ctx context.Context, slug string) (string, error) {
 	return id, err
 }
 
+func (s Store) ArchiveProject(ctx context.Context, slug string) error {
+	result, err := s.tx.ExecContext(ctx, "UPDATE web_projects SET archived_at=now() WHERE slug=$1 AND archived_at IS NULL", slug)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return web.ErrNotFound
+	}
+	return nil
+}
+
+// GetProjectForAdmin loads project metadata, members, pending invitations, and
+// secret access requests without requiring a project membership. The caller
+// must already be authorized (the app checks the super-admin role).
+func (s Store) GetProjectForAdmin(ctx context.Context, slug string) (web.Project, error) {
+	var p web.Project
+	var projectID string
+	err := s.tx.QueryRowContext(ctx, "SELECT id,name,slug FROM web_projects WHERE slug=$1 AND archived_at IS NULL", slug).
+		Scan(&projectID, &p.Name, &p.Slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return web.Project{}, web.ErrNotFound
+	}
+	if err != nil {
+		return web.Project{}, err
+	}
+	p.ID = projectID
+
+	memberRows, err := s.tx.QueryContext(ctx, `SELECT user_id,role FROM web_members
+  WHERE project_id=$1 ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END, user_id`, projectID)
+	if err != nil {
+		return web.Project{}, err
+	}
+	defer memberRows.Close()
+	for memberRows.Next() {
+		var member web.Member
+		if err := memberRows.Scan(&member.UserID, &member.Role); err != nil {
+			return web.Project{}, err
+		}
+		p.Members = append(p.Members, member)
+	}
+	if err := memberRows.Err(); err != nil {
+		return web.Project{}, err
+	}
+
+	invRows, err := s.tx.QueryContext(ctx, `SELECT id,email,role,code FROM web_invitations
+  WHERE project_id=$1 AND accepted_at IS NULL ORDER BY created_at,id`, projectID)
+	if err != nil {
+		return web.Project{}, err
+	}
+	defer invRows.Close()
+	for invRows.Next() {
+		var invitation web.Invitation
+		if err := invRows.Scan(&invitation.ID, &invitation.Email, &invitation.Role, &invitation.Code); err != nil {
+			return web.Project{}, err
+		}
+		p.Invitations = append(p.Invitations, invitation)
+	}
+	if err := invRows.Err(); err != nil {
+		return web.Project{}, err
+	}
+
+	requestRows, err := s.tx.QueryContext(ctx, `SELECT r.user_id,m.role,r.requested_at
+  FROM web_key_requests r JOIN web_members m ON m.project_id=r.project_id AND m.user_id=r.user_id
+  WHERE r.project_id=$1 AND r.resolved_at IS NULL ORDER BY r.requested_at,r.user_id`, projectID)
+	if err != nil {
+		return web.Project{}, err
+	}
+	defer requestRows.Close()
+	for requestRows.Next() {
+		var request web.SecretAccessRequest
+		if err := requestRows.Scan(&request.UserID, &request.Role, &request.RequestedAt); err != nil {
+			return web.Project{}, err
+		}
+		p.SecretAccessRequests = append(p.SecretAccessRequests, request)
+	}
+	return p, requestRows.Err()
+}
 func (s Store) GetProject(ctx context.Context, userID, slug string) (web.Project, error) {
 	var p web.Project
 	var projectID string
@@ -165,23 +238,4 @@ func (s Store) GetProject(ctx context.Context, userID, slug string) (web.Project
 		p.SecretAccessRequests = append(p.SecretAccessRequests, request)
 	}
 	return p, requestRows.Err()
-}
-
-func (s Store) UpdateProjectName(ctx context.Context, slug, rawName string) error {
-	name, err := domain.NormalizeProjectName(rawName)
-	if err != nil {
-		return err
-	}
-	result, err := s.tx.ExecContext(ctx, "UPDATE web_projects SET name=$1 WHERE slug=$2 AND archived_at IS NULL", name, slug)
-	if err != nil {
-		return err
-	}
-	count, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if count == 0 {
-		return web.ErrNotFound
-	}
-	return nil
 }

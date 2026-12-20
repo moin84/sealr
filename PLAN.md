@@ -6,13 +6,13 @@ The first development build provides a Go modular monolith, a browser frontend, 
 
 | Area | Implemented | Remaining work |
 | --- | --- | --- |
-| Foundation | [Separate backend, frontend, and CLI services](README.md#repository), PostgreSQL, development and Caddy production Compose stacks, and [module-owned migrations](docs/backend.md#schema-evolution) | Signed releases, SBOM and provenance |
+| Foundation | [Separate backend, frontend, and CLI services](README.md#repository), PostgreSQL, development and Caddy production Compose stacks, [module-owned migrations](docs/backend.md#schema-evolution), and a production publish pipeline with versioned tags, optional multi-platform builds, and attestations | Registry/receipt signing, digest-pinned deployment drills, and distribution rehearsals |
 | Access | Operator-approved public IDs, signed requests, owner, editor and reader roles | Owner succession, durable operator attribution and abuse controls |
 | Sharing | Browser and CLI OPAQUE identity, v2 signed events, client-encrypted snapshots, key grants, signed role transitions, key-rotating member removal, history, and restore; see [implementation status](docs/secrets-implementation.md) | Full Compose verification, independent review and recovery drills |
 | Browser workspace | [One-time master-key super-admin setup](docs/frontend.md), OPAQUE signup/login/sessions/logout, super admin project listing, creation with an initial admin invitation, and rename, plus admin/editor/viewer memberships, invitation links, member key-access requests, and client-encrypted snapshots | Password reset, invitation expiry, rate limits, browser audit records, and atomic cryptographic membership changes |
 | Developer tools | [CLI](docs/cli.md) key-level and whole-file operations, diff, push, pull, verified history and selective rollback | Additional filesystem failure tests, broader dotenv compatibility, and multiple files per environment |
 | Frontend | [Browser workspace and Secrets UI](docs/frontend.md) with session-bound v2 signed history, environment snapshots, key grants, history, restore, and key/value rows | Browser role/removal actions must update signed history and rotate keys atomically; key recovery and project-key recovery flows remain |
-| Operations | [Deployment guide](docs/deployment.md), readiness checks, persistent append-only audit with retention, and local verification | Verify restore and upgrade procedures, harden database transport, and test image distribution |
+| Operations | [Deployment guide](docs/deployment.md), [production image/CLI guide](docs/production.md), readiness checks, persistent append-only audit with retention, and local verification | Verify restore and upgrade procedures, harden database transport, and rehearse publishing/rollback to a real registry |
 
 ## Concept mapping
 

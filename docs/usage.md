@@ -4,6 +4,24 @@ This is the end-to-end walkthrough for the development build. **Use synthetic se
 
 Sealr keeps private keys and plaintext secrets on the client. PostgreSQL stores signed history and ciphertext snapshots. Every command below runs through the Docker CLI wrapper unless it is marked as an operator command.
 
+## Published production (short path)
+
+For a production deployment, publish the images and install the CLI with one command, then follow [production.md](production.md) for configuration and recovery:
+
+```sh
+export SEALR_REGISTRY=ghcr.io/moin84 SEALR_VERSION=1.0.0
+sh deployment/publish.sh
+
+export SEALR_IMAGE_TAG=1.0.0
+docker compose -f deployment/compose.prod.yaml pull
+docker compose -f deployment/compose.prod.yaml up -d
+
+curl -fsSL https://raw.githubusercontent.com/moin84/sealr/main/sealr-cli/install.sh \
+  | SEALR_URL=https://sealr.example.com sh -s --
+```
+
+Use your default branch or release tag in place of `main` if needed. The rest of this page uses the development stack and synthetic data. Replace `deployment/compose.dev.yaml` with `deployment/compose.prod.yaml` and use the published image tag for a production run.
+
 ## 1. Choose a deployment option
 
 Sealr provides two Compose stacks. Both run PostgreSQL on a private Docker network, a one-shot migration, and separate read-only API and frontend containers running as a non-root user. The API image is `sealr-backend:dev`; the frontend image is `sealr-frontend:dev`. `make build` also builds the separate `sealr-cli:dev` image.

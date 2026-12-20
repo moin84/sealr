@@ -47,8 +47,13 @@ func loginNotice(r *http.Request) string {
 }
 
 func homeNotice(r *http.Request) string {
-	if r.URL.Query().Get("notice") == "password-updated" {
+	switch r.URL.Query().Get("notice") {
+	case "logged-out":
+		return "You have been logged out."
+	case "password-updated":
 		return "Password updated. Other sessions were logged out."
+	case "project-archived":
+		return "Project archived."
 	}
 	return ""
 }
@@ -111,4 +116,25 @@ func (h *webHandler) logout(w http.ResponseWriter, r *http.Request) {
 	}
 	clearSession(w, r)
 	http.Redirect(w, r, "/?notice=logged-out", http.StatusSeeOther)
+}
+
+func (h *webHandler) passwordPage(w http.ResponseWriter, r *http.Request) {
+	if !h.ready(w) {
+		return
+	}
+	auth, err := h.auth(r)
+	if errors.Is(err, web.ErrUnauthorized) {
+		sessionExpired(w, r)
+		return
+	}
+	if err != nil {
+		h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
+		return
+	}
+	csrf, err := csrfFor(w, r)
+	if err != nil {
+		h.errorPage(w, http.StatusServiceUnavailable, "Service unavailable", "Try again shortly.")
+		return
+	}
+	writePage(w, http.StatusOK, pageData{View: "password", CSRF: csrf, User: pageAccount(auth.User)})
 }

@@ -1,6 +1,6 @@
 # Deployment and recovery
 
-Sealr has two Compose deployment options. Both run PostgreSQL on a private Docker network, a one-shot migration, and separate read-only API and frontend containers running as a non-root user, use the two images built by `make build`, and keep database state in a named volume. Use the [usage walkthrough](usage.md) for the client commands.
+Sealr has two Compose deployment options. Both run PostgreSQL on a private Docker network, a one-shot migration, and separate read-only API and frontend containers running as a non-root user, and keep database state in a named volume. The production stack pulls published images; the development and source-build paths build local images. Use the [usage walkthrough](usage.md) for the client commands and [production.md](production.md) to publish and deploy release images.
 
 | Option | Compose file | Entry point | Caddy |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Initialize credentials once from the repository root with `test -d deployment/cr
 
 Build the Go API (`sealr-backend:dev`), Node 24 frontend (`sealr-frontend:dev`), and Go CLI (`sealr-cli:dev`) independently with `make build-api`, `make build-frontend`, and `make build-cli`; `make build` builds all three. The API and frontend build contexts contain only their service source. The CLI build uses the repository root to include the backend public protocol, and [.dockerignore](../.dockerignore) excludes local credentials, environment files, Git data, test output, and generated binaries from that context. The CLI depends on the backend's public protocol module and does not import backend implementation. Each runtime is a separate image. The API listens on port 8080 inside its container; the frontend publishes the browser port. Compose sets `SEALR_API_ORIGIN=http://api:8080` and `SEALR_PUBLIC_SCHEME` to `http` in development or `https` behind Caddy. Keep the API private. Only the API receives the runtime DSN and configured bootstrap key.
 
-To upgrade, run `make build` and recreate the chosen stack with `docker compose -f deployment/compose.dev.yaml up -d --force-recreate` (substitute `compose.prod.yaml` for production). Maintain compatibility with the JSON and form contract. To replace just the frontend after rebuilding, run `docker compose -f deployment/compose.dev.yaml up -d --no-deps frontend`. No schema or volume change is required. To roll back, restore the previous images and deployment files and recreate the stack. Preserve the volumes. Verify both `/ready` and the browser home page since production readiness checks only the API.
+To upgrade, publish a new release with [production.md](production.md#publish), set `SEALR_IMAGE_TAG` to the new version, and recreate the production stack with `docker compose -f deployment/compose.prod.yaml up -d` (Compose runs the migration service before the API). For a source-build rehearsal, use the build override from [production.md](production.md#deployment). Maintain compatibility with the JSON and form contract. To replace just the frontend after rebuilding, run the same compose command with `--no-deps frontend`. No schema or volume change is required. To roll back, set `SEALR_IMAGE_TAG` to the previous image and recreate the stack, restoring the previous database backup if a migration was destructive. Preserve the volumes. Verify both `/ready` and the browser home page since production readiness checks only the API.
 
 ## Development option
 
@@ -30,11 +30,15 @@ curl -fsS http://127.0.0.1:8080/ready -w '%{http_code}\n'
 
 The production stack puts Caddy in front of the API over HTTPS. Only Caddy publishes a host port; the API stays on the internal Compose networks. Caddy terminates TLS and routes `/ready` and `/v1/project` to the API. All other paths go to the frontend. Database and Caddy state persist in named volumes.
 
-Copy `deployment/.env.example` to `deployment/.env` and set `DOMAIN`, `SEALR_BIND`, `SEALR_MASTER_KEY`, and `SEALR_OPAQUE_SERVER_SETUP` for your deployment. (Compose reads `.env` from the directory containing the Compose file.) Generate the OPAQUE setup once with `docker run --rm sealr-backend:dev opaque-setup`; keep the output private and stable across restarts. The defaults (`DOMAIN=localhost` and `SEALR_BIND=127.0.0.1:8443`) support local evaluation with Caddy's private development CA. `SEALR_MASTER_KEY` is required to complete the first browser super-admin signup; no fallback is provided in production. For a real deployment, use a public domain, trusted certificate, and a long random master key. See [configuration](#configuration).
+Copy `deployment/.env.example` to `deployment/.env` and set `DOMAIN`, `SEALR_BIND`, `SEALR_MASTER_KEY`, and `SEALR_OPAQUE_SERVER_SETUP` for your deployment, plus `SEALR_IMAGE_TAG` for the release you want. (Compose reads `.env` from the directory containing the Compose file.) Generate the OPAQUE setup once with a published backend image, for example `docker run --rm ghcr.io/moin84/sealr-backend:1.0.0 opaque-setup`; keep the output private and stable across restarts. Publish images first with [production.md](production.md#publish) if they are not already in your registry. The defaults (`DOMAIN=localhost` and `SEALR_BIND=127.0.0.1:8443`) support local evaluation with Caddy's private development CA. `SEALR_MASTER_KEY` is required to complete the first browser super-admin signup; no fallback is provided in production. For a real deployment, use a public domain, trusted certificate, and a long random master key. See [configuration](#configuration).
 
 ```sh
+export SEALR_IMAGE_TAG=1.0.0
+docker compose -f deployment/compose.prod.yaml pull
 docker compose -f deployment/compose.prod.yaml up -d
 ```
+
+To build from source instead, add `deployment/compose.prod.build.yaml` to both commands (see [production.md](production.md#deployment)).
 
 Check readiness over HTTPS. For the default local Caddy CA, extract its certificate and verify without disabling certificate checks. Browsers may warn until the local CA is trusted. Avoid installing development roots globally.
 
@@ -47,7 +51,7 @@ The [Docker wrapper](../sealr-cli/bin/sealr) reads that local CA into the privat
 
 ## Configuration
 
-- `deployment/.env.example` lists `SEALR_MASTER_KEY` (first super-admin bootstrap gate), `SEALR_OPAQUE_SERVER_SETUP` (persistent OPAQUE server secret), `SEALR_DEV_BIND` (development frontend, default `127.0.0.1:8080`), `DOMAIN` and `SEALR_BIND` (production Caddy, defaults `localhost` and `127.0.0.1:8443`), and `SEALR_AUDIT_RETENTION`.
+- `deployment/.env.example` lists `SEALR_MASTER_KEY` (first super-admin bootstrap gate), `SEALR_OPAQUE_SERVER_SETUP` (persistent OPAQUE server secret), `SEALR_DEV_BIND` (development frontend, default `127.0.0.1:8080`), `DOMAIN` and `SEALR_BIND` (production Caddy, defaults `localhost` and `127.0.0.1:8443`), and `SEALR_AUDIT_RETENTION`. Production deployments also set `SEALR_IMAGE_TAG` (or override `SEALR_BACKEND_IMAGE`/`SEALR_FRONTEND_IMAGE`); `compose.prod.yaml` pulls those images and does not build them.
 - `SEALR_MASTER_KEY` is passed only to the API service. In development it defaults to the documented synthetic value `sealr-dev-master-key`; in production it defaults to empty, which makes setup report that it is not configured. Use a long random value and protect it like any deployment secret. It authorizes only the one-time first browser account and does not encrypt stored data. The setup route closes after the first account exists.
 - `SEALR_AUDIT_RETENTION` defaults to `0` (keep audit rows forever). Any other value must be a Go duration of at least `24h`, such as `720h`; invalid values stop the server at startup. Pruning deletes old `audit_log` rows hourly and never touches signed project history or browser accounts.
 - PostgreSQL initializes its runtime login on an empty volume. The migration uses the administrative DSN and grants scoped runtime access. Do not regenerate password files against an existing database.

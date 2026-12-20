@@ -4,23 +4,29 @@ The [Docker wrapper](../sealr-cli/bin/sealr) lives in `sealr-cli/bin/`. Add that
 
 ## Install
 
-If the CLI Docker image is available locally (`sealr-cli:dev` or your own tag), install a persistent `sealr` wrapper with one command:
+Install a persistent `sealr` wrapper with one command. The installer pulls the published CLI image if it is missing, then installs a launcher and runtime into `~/.local/bin` (override with `SEALR_INSTALL_DIR` or `--install-dir`; use `/usr/local/bin` with sudo if preferred). The wrapper runs the image with `/keys` backed by `~/.sealr` and the current directory at `/work`. It requires Docker. The installer does not create or enroll an identity.
+
+One-liner (replace the domain and, if needed, the branch):
 
 ```sh
-SEALR_URL=https://sealr.example.com make install-cli
-# or directly:
+curl -fsSL https://raw.githubusercontent.com/moin84/sealr/main/sealr-cli/install.sh \
+  | SEALR_URL=https://sealr.example.com sh -s --
+```
+
+From a checkout:
+
+```sh
 SEALR_URL=https://sealr.example.com sh sealr-cli/install.sh
 ```
 
-This installs `~/.local/bin/sealr` by default; set `SEALR_INSTALL_DIR` to choose another path (use `/usr/local/bin` with sudo if preferred). The wrapper runs the image with `/keys` backed by `~/.sealr` and the current directory at `/work`. It requires Docker and the image to exist locally; the installer does not pull or load it. Set `SEALR_CLI_IMAGE` for a different tag, and load/import the image first. The installer does not create or enroll an identity.
-
-For the local development stack, install with any reachable URL and run commands with `SEALR_API_CONTAINER` set to the API container; the wrapper then uses that container's network namespace and loopback HTTP:
+The default image is `ghcr.io/moin84/sealr-cli:latest`; pin a published version with `SEALR_CLI_IMAGE=ghcr.io/moin84/sealr-cli:1.0.0` or `--image`. For the local development stack, install against the running API container so the wrapper uses its network namespace and loopback HTTP:
 
 ```sh
-SEALR_URL=http://localhost:8080 make install-cli
-export SEALR_API_CONTAINER=$(docker compose -f deployment/compose.dev.yaml ps -q api)
-sealr init
+SEALR_API_CONTAINER=$(docker compose -f deployment/compose.dev.yaml ps -q api) \
+  sh sealr-cli/install.sh
 ```
+
+Add `~/.local/bin` to `PATH` if it is not already there. The repo wrapper at `sealr-cli/bin/sealr` remains for development against local `sealr-cli:dev` images and auto-detects the Compose stack. After `sealr init`, have the backend operator run `migrate allow PUBLIC_ID` before `sealr create`.
 
 For production, use the public HTTPS origin. If `~/.local/bin` is not in PATH, add it or set `SEALR_INSTALL_DIR`. After `sealr init`, have the backend operator run `migrate allow PUBLIC_ID` before `sealr create`.
 
