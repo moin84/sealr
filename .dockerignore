@@ -1,0 +1,15 @@
+.git
+deployment/.env
+deployment/credentials
+deployment/credentials/**
+sealr-cli/sealr
+.sealr*
+**/.sealr*
+**/test-output
+**/test-output/**
+**/coverage.out
+**/*.test
+**/node_modules
+**/node_modules/**
+sealr-frontend/build
+sealr-frontend/build/**

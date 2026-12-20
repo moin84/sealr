@@ -1,0 +1,15 @@
+.env*
+!.env.example
+!deployment/.env.example
+.sealr/
+.sealr-*
+/sealr
+/sealr-cli/sealr
+/coverage.out
+*.pem
+*.key
+/deployment/credentials/
+/test-output/
+**/node_modules/
+sealr-frontend/build/
+.DS_Store

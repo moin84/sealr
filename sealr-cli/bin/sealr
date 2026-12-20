@@ -1,0 +1,26 @@
+#!/bin/sh
+# Docker CLI wrapper. Run from a dedicated directory containing only project files.
+set -eu
+base=$(CDPATH= cd -- "$(dirname "$0")/../../deployment" && pwd)
+keys=${SEALR_HOME:-"$HOME/.sealr"}
+mkdir -p -m 700 "$keys"
+if [ -z "${SEALR_URL:-}" ]; then
+  cid=$(docker compose -f "$base/compose.prod.yaml" ps -q caddy)
+  if [ -n "$cid" ]; then
+    docker compose -f "$base/compose.prod.yaml" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > "$keys/localhost.crt"
+    set -- --network "container:$cid" -e SSL_CERT_FILE=/keys/localhost.crt -e SEALR_URL=https://localhost sealr-cli:dev "$@"
+  else
+    aid=$(docker compose -f "$base/compose.dev.yaml" ps -q api)
+    test -n "$aid" || { echo "Start the development or production Compose stack first" >&2; exit 1; }
+    set -- --network "container:$aid" -e SEALR_URL=http://localhost:8080 sealr-cli:dev "$@"
+  fi
+else
+  set -- -e SEALR_URL sealr-cli:dev "$@"
+fi
+if [ -t 0 ]; then
+  exec docker run --rm -it --pull never --read-only --cap-drop ALL --security-opt=no-new-privileges \
+   --user "$(id -u):$(id -g)" -v "$keys:/keys" -v "$PWD:/work" -w /work "$@"
+else
+  exec docker run --rm -i --pull never --read-only --cap-drop ALL --security-opt=no-new-privileges \
+   --user "$(id -u):$(id -g)" -v "$keys:/keys" -v "$PWD:/work" -w /work "$@"
+fi

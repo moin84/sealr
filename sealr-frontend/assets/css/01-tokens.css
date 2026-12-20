@@ -1,0 +1,28 @@
+:root {
+  --ink: #142823;
+  --muted: #4d655d;
+  --line: #d5e2dc;
+  --line-strong: #b7cdc4;
+  --paper: #f3f6f4;
+  --surface: #ffffff;
+  --forest: #10372e;
+  --forest-hover: #1a5143;
+  --mint: #90e4b9;
+  --mint-deep: #126343;
+  --badge: #e5f6ee;
+  --danger: #8b1d1d;
+  --danger-bg: #fbecec;
+  --danger-line: #f0c9c9;
+  --notice: #e5f6ee;
+  --notice-line: #b7e4ce;
+  --code: #21483d;
+  --focus: #0b6b49;
+  --shadow: 0 16px 40px rgba(16, 55, 46, 0.12);
+  --font: "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --page: 1080px;
+  --measure: 42rem;
+  --form: 28rem;
+  --radius: 14px;
+  --header: 64px;
+}

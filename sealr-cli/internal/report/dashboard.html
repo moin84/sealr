@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sealr · {{if .Project}}{{.Project}}{{else}}Self-hosted secrets{{end}}</title>
+<style>
+:root{--ink:#182f29;--muted:#49655d;--line:#dae4df;--paper:#f4f6f4;--card:#fff;--forest:#10372e;--mint:#90e4b9;--badge:#e2f5eb;--badge-ink:#126343;--code:#102e28;--code-ink:#bdecd5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Geist",ui-sans-serif,system-ui,-apple-system,sans-serif}
+h1,h2,h3,strong{font-family:"Bricolage Grotesque",ui-rounded,"SF Pro Rounded",system-ui,sans-serif}
+header{background:var(--forest);color:#fff;border-bottom:1px solid #0b2821}
+nav,main{width:min(94%,1060px);margin:auto}
+nav{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:76px}
+strong{font-size:24px;letter-spacing:-.03em}
+nav strong:before{content:'◈';color:var(--mint);margin-right:10px}
+small{font:600 12px ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:#487467}
+nav small{color:#bfe2d7}
+main{padding:52px 0 72px}
+h1{font-size:clamp(36px,6vw,62px);line-height:1.05;letter-spacing:-.045em;margin:12px 0 18px;overflow-wrap:anywhere}
+h2{margin:0 0 14px;font-size:21px;letter-spacing:-.02em}
+h3{margin:6px 0 8px;font-size:17px}
+p{max-width:680px;color:var(--muted);margin:0 0 16px}
+section,article{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;min-width:0}
+.meta,.row{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.meta{justify-content:flex-start;margin:0 0 26px}
+.pill,span.badge{display:inline-flex;align-items:center;background:var(--badge);border-radius:999px;color:var(--badge-ink);padding:5px 11px;font-size:13px;font-weight:600}
+.pill code{color:inherit;background:none;padding:0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stack{display:grid;gap:16px;margin-top:16px}
+code{font:14px/1.6 ui-monospace,"SFMono-Regular",Menlo,monospace;overflow-wrap:anywhere;color:#346356}
+code.block{display:block;background:#f0f5f2;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;color:#21483d}
+pre{background:var(--code);color:var(--code-ink);padding:20px;border-radius:12px;overflow:auto;margin:14px 0 0;font:14px/1.65 ui-monospace,"SFMono-Regular",Menlo,monospace}
+.muted{color:var(--muted)}
+details{padding:14px 0;border-bottom:1px solid #e3ebe8}
+details:last-child{border-bottom:0;padding-bottom:0}
+details:first-child{padding-top:0}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+summary::-webkit-details-marker{display:none}
+summary:hover{color:#00764e}
+summary:after{content:'+';color:#487467;font-weight:700}
+details[open] summary:after{content:'−'}
+.summary-main{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.detail{padding-top:14px}
+.detail p{margin:0 0 10px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.member{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+.member .row{align-items:flex-start}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.brand-note{font-size:13px;color:var(--muted);margin-top:26px}
+@media(max-width:720px){.grid,.grid.two{grid-template-columns:1fr}main{padding:34px 0 52px}section,article{padding:18px}}
+@media print{header{background:#fff;color:var(--ink);border:0}nav strong:before,nav small{color:var(--ink)}main{padding-top:12px}details{page-break-inside:avoid}}
+</style></head><body><header><nav><strong>Sealr</strong><small>{{if .Project}}Offline report{{else}}Self-hosted{{end}}</small></nav></header>
+<main>{{if .Project}}
+<small>Project overview</small><h1>{{.Project}}</h1>
+<p>Verified by the CLI at {{.Generated}}. This report contains project metadata only: no secret values, ciphertext, or decryption keys. Keep it private.</p>
+<div class="meta">
+<span class="pill">{{len .Members}} members</span>
+<span class="pill">{{len .History}} revisions</span>
+<span class="pill">Checkpoint <code>{{printf "%.16s" .Head}}</code></span>
+</div>
+<section><div class="row"><b>Trusted checkpoint</b><span class="badge">verified</span></div>
+<p style="margin-top:12px">Every signed revision replayed from the first event to this head. Confirm the full checkpoint independently before trusting a new device.</p>
+<code class="block">{{.Head}}</code></section>
+<h2 style="margin-top:34px">Environments</h2>
+<div class="grid">{{range .Environments}}<article><small>{{.Name}}</small>
+<h3>{{if .Revision}}{{printf "%.16s" .Revision}}{{else}}No snapshot{{end}}</h3>
+<p style="margin:0">{{.Updates}} revision{{if ne .Updates 1}}s{{end}}</p></article>{{end}}</div>
+<h2 style="margin-top:34px">Project access · {{len .Members}}</h2>
+<section class="stack">{{range .Members}}<div class="member"><div class="row"><code>{{.ID}}</code><span class="badge">{{.Role}}</span></div></div>{{end}}</section>
+<h2 style="margin-top:34px">Signed history</h2>
+<section>{{range .History}}<details><summary><span class="summary-main"><b>{{.Action}}</b><code>{{printf "%.16s" .Hash}}</code></span></summary>
+<div class="detail"><p>Revision<br><code class="block">{{.Hash}}</code></p>
+<p>Author<br><code class="block">{{.Author}}</code></p>
+{{if .Target}}<p>Member<br><code class="block">{{.Target}}</code></p>{{end}}
+{{if .Environments}}<div class="tags">{{range .Environments}}<span class="badge">{{.}}</span>{{end}}</div>{{end}}</div>
+</details>{{end}}</section>
+<p class="brand-note">Reports are static and can be edited after export. Regenerate with <code>sealr dashboard</code> to recheck the signed history.</p>
+{{else}}
+<small>Sealr server</small><h1>Project secrets.<br>Local control.</h1>
+<p>Use the CLI to encrypt configuration files, manage single keys, and verify who changed them. Your private key and passphrase stay on your device.</p>
+<div class="grid"><article><small>01 / Identity</small><h2>Create a key</h2><code class="block">sealr init</code><p style="margin-top:12px">Give the public ID to your instance operator.</p></article>
+<article><small>02 / Access</small><h2>Verify the project</h2><code class="block">sealr trust PROJECT HASH</code><p style="margin-top:12px">Confirm the checkpoint directly with the owner.</p></article>
+<article><small>03 / Review</small><h2>Open a report</h2><code class="block">sealr dashboard PROJECT report.html</code><p style="margin-top:12px">Inspect roles and signed history in a local file.</p></article></div>
+<section><small>Developer workflow</small><h2>Preview, edit, verify</h2>
+<pre>sealr diff PROJECT development .env
+sealr get PROJECT development API_KEY
+sealr set PROJECT development API_KEY
+sealr verify PROJECT</pre></section>
+{{end}}</main></body></html>

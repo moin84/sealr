@@ -1,0 +1,91 @@
+x-app: &app
+  image: sealr-backend:dev
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  environment:
+    SEALR_DSN_FILE: /run/secrets/dsn
+    SEALR_AUDIT_RETENTION: ${SEALR_AUDIT_RETENTION:-0}
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+      POSTGRES_DB: sealr
+    secrets: [admin, runtime]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "sealr"]
+      interval: 2s
+      retries: 30
+    networks: [storage]
+  migrate:
+    <<: *app
+    command: ["migrate"]
+    secrets:
+      - source: admin_dsn
+        target: dsn
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [storage]
+  api:
+    <<: *app
+    build:
+      context: ../sealr-backend
+      dockerfile: ../deployment/Dockerfile.backend
+    environment:
+      SEALR_DSN_FILE: /run/secrets/dsn
+      SEALR_AUDIT_RETENTION: ${SEALR_AUDIT_RETENTION:-0}
+      SEALR_MASTER_KEY: ${SEALR_MASTER_KEY:-}
+      SEALR_OPAQUE_SERVER_SETUP: ${SEALR_OPAQUE_SERVER_SETUP:-}
+    secrets:
+      - source: runtime_dsn
+        target: dsn
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [storage, proxy]
+  frontend:
+    image: sealr-frontend:dev
+    pull_policy: never
+    build:
+      context: ../sealr-frontend
+      dockerfile: ../deployment/Dockerfile.frontend
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      SEALR_API_ORIGIN: http://api:8080
+      SEALR_PUBLIC_SCHEME: https
+    networks: [proxy]
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports: ["${SEALR_BIND:-127.0.0.1:8443}:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on: [api, frontend]
+    networks: [proxy]
+networks:
+  storage:
+    internal: true
+  proxy:
+volumes:
+  data:
+  tls:
+secrets:
+  admin:
+    file: ./credentials/admin
+  runtime:
+    file: ./credentials/runtime
+  admin_dsn:
+    file: ./credentials/admin.dsn
+  runtime_dsn:
+    file: ./credentials/runtime.dsn

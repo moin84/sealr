@@ -1,0 +1,17 @@
+{
+  "name": "sealr-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild assets/js/main.js --bundle --minify --legal-comments=none --target=es2022 --outfile=build/app.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@serenity-kit/opaque": "1.1.0",
+    "age-encryption": "0.3.1",
+    "@noble/curves": "2.5.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
